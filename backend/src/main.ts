@@ -52,6 +52,12 @@ async function bootstrap() {
 
       if (/^https:\/\/([a-z0-9-]+\.)?ekkly\.life$/.test(origin)) {
         callback(null, true); // ekkly.life 및 모든 서브도메인 허용
+      } else if (
+        // TODO: 임시 허용 — 로컬 프론트 개발용, 작업 끝나면 제거
+        origin === 'http://localhost:3000' ||
+        origin === 'http://localhost:3001'
+      ) {
+        callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'), false);
       }
