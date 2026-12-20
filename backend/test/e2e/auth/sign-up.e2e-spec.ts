@@ -28,8 +28,8 @@ import { UserModel } from '../../../src/user/entity/user.entity';
 
 const getCtx = useTestApp();
 
-// 일일 한도·만료·크론 기준일이 결과에 영향을 주므로 KST 정오(UTC 03:00)로 시각을 고정한다
-const NOW = '2026-12-20T03:00:00Z';
+// 일일 한도·만료·크론 기준일이 결과에 영향을 주므로 실제 오늘이 아닌 날의 KST 정오(UTC 03:00)로 시각을 고정한다
+const NOW = '2025-06-15T03:00:00Z';
 
 const env = (key: string) => process.env[key] as string;
 const envNumber = (key: string) => Number(env(key));
@@ -494,6 +494,8 @@ describe('POST /auth/sign-in', () => {
   // 기대: 201 'sign-in success', User 1건(provider·providerId·name·mobilePhone = TempUser 값, mobilePhoneVerified true,
   //   privacyPolicyAgreed true, role none, hasUsedFreeTrial false), TempUser 행 삭제,
   //   access·refresh 쿠키(HttpOnly·Secure·SameSite=None·Path=/·Max-Age=14일(초)·Domain 없음, 값은 그 User 의 해당 타입 토큰),
+  //   (Max-Age 14일·Domain 없음은 테스트의 NODE_ENV=development 기준. production 에서는 access 쿠키가 30분이고
+  //    두 쿠키 모두 Domain=.ekkly.life — token-cookie-option.const.ts)
   //   임시 쿠키는 만료 시각이 1970 년인 삭제 쿠키
   it('인증 완료 + 동의 → 201, User 생성·TempUser 삭제·로그인 쿠키 발급', async () => {
     const ctx = getCtx();

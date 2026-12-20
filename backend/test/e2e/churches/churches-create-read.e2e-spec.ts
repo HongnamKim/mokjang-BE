@@ -73,11 +73,12 @@ const validBody = (overrides: Record<string, unknown> = {}) => ({
  */
 describe('GET /churches', () => {
   // 검증: 목록은 5개까지만, 삭제된 교회는 빠지고, 각 항목은 { id, createdAt, subscription } 이다
-  // 준비: 교회 6개를 만들고 그중 1개를 soft delete (살아 있는 교회는 5개)
-  // 기대: 인증 없이 200, 5개, 삭제된 교회 id 없음, 항목 키가 id·createdAt·subscription, subscription 에 구독 id·status
-  it('교회 6개(1개 soft delete) → 200, 삭제된 교회 제외 최대 5개, { id, createdAt, subscription }', async () => {
+  // 준비: 교회 7개를 만들고 그중 1개를 soft delete (살아 있는 교회가 6개라 take: 5 가 없으면 6개가 나온다)
+  // 기대: 인증 없이 200, 5개(정렬 지정이 없어 어느 5개인지는 단언하지 않음), 삭제된 교회 id 없음,
+  //   항목 키가 id·createdAt·subscription, subscription 에 구독 id·status
+  it('교회 7개(1개 soft delete) → 200, 삭제된 교회 제외 최대 5개, { id, createdAt, subscription }', async () => {
     const scenes: Awaited<ReturnType<typeof createChurchWithOwner>>[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       scenes.push(await createChurchWithOwner(getCtx().dataSource));
     }
     const deleted = scenes[2].church;

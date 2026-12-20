@@ -4,6 +4,7 @@
  * (테스트 로그인·모바일 로그인·토큰 재발급·로그아웃은 login.e2e-spec.ts 담당)
  */
 import { useTestApp } from '../../support/app';
+import { eventually } from '../../support/eventually';
 import { createUser } from '../../support/fixtures';
 import { http } from '../../support/http';
 import { parseSetCookies } from '../../support/tokens';
@@ -25,6 +26,9 @@ const CLIENT_URL = `${env(ENV_VARIABLE_KEY.PROTOCOL)}://${env(ENV_VARIABLE_KEY.C
  * [비즈니스 정책]
  * - 기존 회원: 기존 쿠키를 지우고 access·refresh 쿠키를 발급한 뒤 클라이언트 홈(`PROTOCOL://CLIENT_HOST:CLIENT_PORT`)으로 302
  * - 신규: TempUser 를 만들고 임시 쿠키를 발급한 뒤 클라이언트 `/register` 로 302
+ * - 세 콜백 모두 @Res() 로 핸들러 안에서 직접 리다이렉트(res.redirect)하므로 응답이 나간 뒤에 TransactionInterceptor 가 커밋한다.
+ *   그래서 응답 직후의 DB 읽기는 eventually 로 기다린다
+ * [확인 필요] OAuth 콜백은 @Res()로 직접 리다이렉트해 커밋 전에 응답이 나간다 (커밋 실패 시 존재하지 않는 TempUser를 가리키는 임시 쿠키)
  *
  * [근거] src/auth/controller/auth.controller.ts(redirectGoogle·Naver·Kakao), src/auth/decorator/oauth.decorator.ts,
  *   src/auth/helper/auth-cookie.helper.ts(handleLoginResult·createRedirectURL)
@@ -68,7 +72,8 @@ describe('OAuth 콜백 (가짜 가드)', () => {
 
   // 검증: 가입하지 않은 계정은 가입 화면(/register)으로 보내고 임시 쿠키를 준다
   // 준비: 회원 없음, kakao 신규 계정
-  // 기대: 302, Location = 클라이언트 홈 URL + '/register', 임시 쿠키(디코드 id = TempUser.id, type TEMP), TempUser 1행
+  // 기대: 302, Location = 클라이언트 홈 URL + '/register', 임시 쿠키(디코드 id = TempUser.id, type TEMP),
+  //   TempUser 1행(응답이 커밋 전에 나가므로 eventually)
   it('신규 kakao → 302 /register, 임시 쿠키, TempUser 생성', async () => {
     const res = await callback('kakao', {
       provider: 'kakao',
@@ -77,8 +82,13 @@ describe('OAuth 콜백 (가짜 가드)', () => {
 
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe(`${CLIENT_URL}/register`);
-    const rows = await getCtx().dataSource.getRepository(TempUserModel).find();
-    expect(rows).toHaveLength(1);
+    const rows = await eventually(async () => {
+      const found = await getCtx()
+        .dataSource.getRepository(TempUserModel)
+        .find();
+      expect(found).toHaveLength(1);
+      return found;
+    });
     expect(rows[0]).toMatchObject({
       provider: 'kakao',
       providerId: 'new-provider',

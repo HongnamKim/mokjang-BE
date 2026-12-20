@@ -1,8 +1,13 @@
 /**
  * 도메인별 "접근 정책 표" 테스트 생성기 (스펙 6.3 1번).
  * 엔드포인트를 [메서드, 경로, 가드 목록] 행으로 적으면, 가드마다 "앞선 가드는 모두 통과하고 그 가드에서만 막히는" 행위자를
- * 픽스처로 만들어 요청하고 상태 코드·statusCode·예외 메시지를 단언한다. 가드가 빠지거나 순서·종류가 바뀌면 해당 케이스가 실패한다.
+ * 픽스처로 만들어 요청하고 상태 코드·statusCode·예외 메시지를 단언한다. 표에 적힌 가드가 빠지거나 더 이상 막지 않으면 해당 케이스가 실패한다.
  * 정상 응답 본문·DB 변화는 확인하지 않는다(각 도메인 테스트 담당).
+ *
+ * 한계
+ * - 가드 순서가 바뀌거나 표에 없는 가드가 추가된 것은 잡지 못한다. 행 note 가 "구독 검사 없음" 같은 부재를 주장하면
+ *   도메인 테스트에 그 조건을 직접 넣어 고정한다(예: "구독 만료여도 200").
+ * - 경로에서 :churchId 만 치환한다. 다른 경로 파라미터는 숫자 리터럴로 적는다(파이프가 가드보다 먼저 400 을 내지 않도록).
  *
  * [근거] src/auth/guard/jwt.guard.ts, src/user/guard/user.guard.ts, src/permission/guard/church-manager.guard.ts,
  *   src/permission/guard/church-owner.guard.ts, src/subscription/guard/subscription.guard.ts,

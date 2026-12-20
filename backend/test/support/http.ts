@@ -1,3 +1,6 @@
+// supertest 요청 도우미.
+// - Nest 는 boolean·문자열 반환값을 text 로 보낸다 → res.text 로 단언한다(res.body 는 비어 있을 수 있음).
+// - 쿠키 단언은 tokens.ts 의 parseSetCookies 를 쓴다. 속성 키는 소문자다(httponly, max-age, samesite, secure, path, expires, domain).
 import request, { Response } from 'supertest';
 import { TestContext } from './app';
 import { accessCookie } from './tokens';

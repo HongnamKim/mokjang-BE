@@ -370,22 +370,32 @@ describe('POST /subscribe/subscribe 입력 검증', () => {
  */
 describe('만료된 무료체험 정리', () => {
   // 대상: 필터 3조건(isFreeTrial·trialEndsAt 과거·active)을 모두 만족하는 교회 소유 구독
-  // 비대상: trialEndsAt 만 미래라서 필터에서 빠지는 같은 모양의 교회 소유 구독
-  async function seedTargetAndNonTarget() {
+  // 비대상: 대상과 같은 모양에서 필터 조건을 하나씩만 어긴 교회 소유 구독 3건
+  //   (trialEndsAt 미래 / isFreeTrial false / status expired) — 조건 하나가 빠지면 그 조건을 어긴 비대상이 정리돼 드러난다
+  async function seedTargetAndNonTargets() {
+    const past = new Date(Date.now() - DAY_MS);
     const target = await createChurchWithOwner(getCtx().dataSource, {
-      subscription: { trialEndsAt: new Date(Date.now() - DAY_MS) },
+      subscription: { trialEndsAt: past },
     });
-    const nonTarget = await createChurchWithOwner(getCtx().dataSource, {
-      subscription: { trialEndsAt: new Date(Date.now() + DAY_MS) },
-    });
-    return { target, nonTarget };
+    const nonTargets = [
+      await createChurchWithOwner(getCtx().dataSource, {
+        subscription: { trialEndsAt: new Date(Date.now() + DAY_MS) },
+      }),
+      await createChurchWithOwner(getCtx().dataSource, {
+        subscription: { isFreeTrial: false, trialEndsAt: past },
+      }),
+      await createChurchWithOwner(getCtx().dataSource, {
+        subscription: { status: SubscriptionStatus.EXPIRED, trialEndsAt: past },
+      }),
+    ];
+    return { target, nonTargets };
   }
 
-  // 대상 1건·비대상 1건 처리 결과가 같은지 확인하는 공통 단언
-  async function expectOnlyTargetCleaned(
-    target: Awaited<ReturnType<typeof seedTargetAndNonTarget>>['target'],
-    nonTarget: Awaited<ReturnType<typeof seedTargetAndNonTarget>>['nonTarget'],
-  ) {
+  // 대상 1건만 정리되고 비대상 3건은 그대로인지 확인하는 공통 단언
+  async function expectOnlyTargetCleaned({
+    target,
+    nonTargets,
+  }: Awaited<ReturnType<typeof seedTargetAndNonTargets>>) {
     expect(await findChurch(target.church.id)).toBeNull();
     expect((await findUser(target.owner.id)).role).toBe(UserRole.NONE);
     // [확인 필요] 만료 처리 후에도 isCurrent 가 true 로 남는다(subscription.entity 주석은 expired 면 isCurrent 가 항상 false 라고 한다)
@@ -394,12 +404,14 @@ describe('만료된 무료체험 정리', () => {
       isCurrent: true,
     });
 
-    expect(await findChurch(nonTarget.church.id)).not.toBeNull();
-    expect((await findUser(nonTarget.owner.id)).role).toBe(UserRole.OWNER);
-    expect(await findSubscription(nonTarget.subscription.id)).toMatchObject({
-      status: SubscriptionStatus.ACTIVE,
-      isCurrent: true,
-    });
+    for (const nonTarget of nonTargets) {
+      expect(await findChurch(nonTarget.church.id)).not.toBeNull();
+      expect((await findUser(nonTarget.owner.id)).role).toBe(UserRole.OWNER);
+      expect(await findSubscription(nonTarget.subscription.id)).toMatchObject({
+        status: nonTarget.subscription.status,
+        isCurrent: true,
+      });
+    }
   }
 
   // 검증: 대상이 없으면 아무것도 바꾸지 않는다
@@ -425,13 +437,15 @@ describe('만료된 무료체험 정리', () => {
   });
 
   // 검증: 인증 없이 대상 교회가 삭제되고 사용자·구독이 정리된다
-  // 준비: 시각 고정, 대상(trialEndsAt 하루 전) 1건 + 비대상(trialEndsAt 하루 뒤) 1건
-  // 기대: 200 expiredCount 1, 대상 교회 행 없음·소유자 role none·구독 expired(isCurrent true), 비대상은 그대로
+  // 준비: 시각 고정, 대상(trialEndsAt 하루 전) 1건 + 필터 조건을 하나씩 어긴 비대상 3건
+  //   (trialEndsAt 하루 뒤 / isFreeTrial false / status expired)
+  // 기대: 200 expiredCount 1, 대상 교회 행 없음·소유자 role none·구독 expired(isCurrent true),
+  //   비대상 3건은 교회·소유자 role owner·구독 status 그대로
   // [확인 필요] 인증 없이 교회를 하드 삭제할 수 있다
   // [확인 필요] trialEndsAt 을 쓰는 코드(값을 채우는 곳)가 없어 실제 운영에서는 대상이 생기지 않는다
-  it('대상 1건·비대상 1건 → expiredCount 1, 대상만 정리', async () => {
+  it('대상 1건·비대상 3건 → expiredCount 1, 대상만 정리', async () => {
     freezeTime(NOW);
-    const { target, nonTarget } = await seedTargetAndNonTarget();
+    const seeded = await seedTargetAndNonTargets();
 
     const res = await http(getCtx()).delete(
       '/subscribe/cleanup/manual/expired-trials',
@@ -440,21 +454,21 @@ describe('만료된 무료체험 정리', () => {
     expect(res.status).toBe(200);
     expect(res.body.expiredCount).toBe(1);
     expect(typeof res.body.timestamp).toBe('string');
-    await expectOnlyTargetCleaned(target, nonTarget);
+    await expectOnlyTargetCleaned(seeded);
   });
 
   // 검증: 크론 메서드도 같은 대상만 같은 방식으로 정리한다
-  // 준비: 시각 고정, 위와 같은 대상·비대상, 모듈에서 꺼낸 SubscriptionCronService 직접 호출
-  // 기대: 반환값 없이 끝나고(void) 대상 교회 삭제·소유자 role none·구독 expired, 비대상은 그대로
+  // 준비: 시각 고정, 위와 같은 대상 1건·비대상 3건, 모듈에서 꺼낸 SubscriptionCronService 직접 호출
+  // 기대: 반환값 없이 끝나고(void) 대상 교회 삭제·소유자 role none·구독 expired, 비대상 3건은 그대로
   it('cleanupExpiredTrialsAuto() 직접 호출 → 같은 결과', async () => {
     freezeTime(NOW);
-    const { target, nonTarget } = await seedTargetAndNonTarget();
+    const seeded = await seedTargetAndNonTargets();
 
     const result = await getCtx()
       .moduleRef.get(SubscriptionCronService)
       .cleanupExpiredTrialsAuto();
 
     expect(result).toBeUndefined();
-    await expectOnlyTargetCleaned(target, nonTarget);
+    await expectOnlyTargetCleaned(seeded);
   });
 });

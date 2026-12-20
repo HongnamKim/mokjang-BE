@@ -9,6 +9,8 @@ module.exports = {
   coverageDirectory: 'coverage',
   // testTimeout은 프로젝트 단위 옵션이 아니라 최상위에서만 적용된다 (unit에도 적용됨)
   testTimeout: 30000,
+  // e2e 파일들은 테스트 DB 하나를 같이 쓰므로 --runInBand 없이 실행해도 병렬로 돌지 않게 한다 (unit 은 파일이 적어 비용이 거의 없다)
+  maxWorkers: 1,
   projects: [
     {
       ...base,

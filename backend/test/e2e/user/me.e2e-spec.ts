@@ -256,7 +256,8 @@ describe('PATCH /users', () => {
  * - 소속 교회가 있으면 먼저 교회 탈퇴 처리: ChurchUser 에 leftAt 설정·role none·memberId·permissionTemplateId null.
  *   User.role 과 church.memberCount 는 바꾸지 않는다
  * - 사용자는 soft delete(deletedAt 설정). 이후 토큰으로 조회하면 404
- * - 교회 소유자는 탈퇴할 수 없다 → 409 ChurchUserException.OWNER_CANNOT_LEAVE, 사용자 삭제도 롤백된다
+ * - 교회 소유자는 탈퇴할 수 없다 → 409 ChurchUserException.OWNER_CANNOT_LEAVE. 교회 탈퇴(leaveChurch)가 쓰기 전에 먼저 던지므로
+ *   사용자 삭제까지 가지 않고 아무것도 바뀌지 않는다
  *
  * [근거] src/user/controller/user.controller.ts(deleteUser), src/user/service/user.service.ts(deleteUser),
  *   src/church-user/church-user-domain/service/church-user-domain.service.ts(leaveChurch),
@@ -321,7 +322,7 @@ describe('DELETE /users', () => {
     expect(savedChurch.memberCount).toBe(memberCountBefore);
   });
 
-  // 검증: 소유자는 회원 탈퇴할 수 없고, 트랜잭션이 롤백돼 아무것도 바뀌지 않는다
+  // 검증: 소유자는 회원 탈퇴할 수 없고, leaveChurch 가 쓰기 전에 409 를 던져 사용자 삭제까지 가지 않으므로 아무것도 바뀌지 않는다
   // 준비: 교회 + 소유자
   // 기대: 409 ChurchUserException.OWNER_CANNOT_LEAVE, User deletedAt null·role owner, ChurchUser leftAt null·role owner
   it('소유자 → 409 OWNER_CANNOT_LEAVE, 사용자 삭제 안 됨', async () => {

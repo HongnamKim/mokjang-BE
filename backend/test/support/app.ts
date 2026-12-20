@@ -1,3 +1,9 @@
+// e2e 테스트 앱 부팅·초기화.
+// - 앱 logger 는 꺼져 있어(logger: false) 예상 못 한 500 의 스택이나 @OnEvent 처리기가 삼킨 예외가 보이지 않는다.
+//   원인을 볼 때는 로컬에서 잠시 ['error', 'warn'] 으로 바꿔 실행하고, 확인 후 원복한다(커밋하지 않는다).
+// - fakeOAuth: true 면 OAuth 로그인 시작 라우트도 가짜 가드를 타서 302 가 아니라 200 이다. 시작 라우트는 fakeOAuth 없는 describe 에서 테스트한다.
+// - @OnEvent 처리기는 응답 뒤 비동기로 돈다. 이벤트를 일으키는 테스트는 결과를 eventually 로 기다린 뒤 끝낸다
+//   (기다리지 않으면 다음 테스트의 TRUNCATE 와 겹친다).
 import {
   CanActivate,
   ExecutionContext,
