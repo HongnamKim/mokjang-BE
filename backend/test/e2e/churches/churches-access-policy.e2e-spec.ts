@@ -23,6 +23,20 @@ const getCtx = useTestApp();
  *   src/subscription/guard/subscription.guard.ts
  */
 describeAccessPolicy('churches 접근 정책', getCtx, [
+  // GET /churches — 교회 목록 조회. 가드 없음
+  {
+    method: 'get',
+    path: '/churches',
+    guards: [],
+    note: '[확인 필요] 인증 없이 구독 정보 노출',
+  },
+  // POST /churches — 교회 생성. @UseGuards(AccessTokenGuard, UserGuard)
+  {
+    method: 'post',
+    path: '/churches',
+    guards: ['access', 'user'],
+    note: 'access 토큰과 존재하는 사용자 필요(소유자·구독 검사 없음)',
+  },
   // GET /churches/:churchId — 교회 단건 조회
   // @ChurchReadGuard() 와 @UseGuards(AccessTokenGuard, ChurchManagerGuard) 가 함께 붙어 같은 가드가 두 번 돈다(두 번째는 캐시를 타서 결과 같음)
   {
@@ -37,5 +51,54 @@ describeAccessPolicy('churches 접근 정책', getCtx, [
     path: '/churches/:churchId',
     guards: ['access', 'user', 'owner', 'subscription'],
     note: '소유자만 수정, 유효한 구독 필요',
+  },
+  // GET /churches/:churchId/subscription — 교회 구독 조회. @UseGuards(AccessTokenGuard, ChurchOwnerGuard)
+  {
+    method: 'get',
+    path: '/churches/:churchId/subscription',
+    guards: ['access', 'owner'],
+    note: '소유자만 조회. UserGuard·SubscriptionGuard 없음',
+  },
+  // DELETE /churches/:churchId — 교회 삭제. @ChurchWriteGuard() (핸들러 본문은 주석 처리되어 있음)
+  {
+    method: 'delete',
+    path: '/churches/:churchId',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 삭제, 유효한 구독 필요',
+  },
+  // PATCH /churches/:churchId/join-code — 가입 코드 수정. @ChurchWriteGuard()
+  {
+    method: 'patch',
+    path: '/churches/:churchId/join-code',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 가입 코드 수정, 유효한 구독 필요',
+  },
+  // PATCH /churches/:churchId/owner — 소유자 양도. @ChurchWriteGuard()
+  {
+    method: 'patch',
+    path: '/churches/:churchId/owner',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 양도, 유효한 구독 필요',
+  },
+  // PATCH /churches/:churchId/refresh-member-count — 교인 수 새로고침. @ChurchWriteGuard()
+  {
+    method: 'patch',
+    path: '/churches/:churchId/refresh-member-count',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 새로고침, 유효한 구독 필요',
+  },
+  // POST /churches/:churchId/delete/phone-verification/requests — 교회 삭제 인증 요청. @ChurchWriteGuard()
+  {
+    method: 'post',
+    path: '/churches/:churchId/delete/phone-verification/requests',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 삭제 인증 요청, 유효한 구독 필요',
+  },
+  // DELETE /churches/:churchId/delete/phone-verification/confirm — 교회 삭제 확정. @ChurchWriteGuard()
+  {
+    method: 'delete',
+    path: '/churches/:churchId/delete/phone-verification/confirm',
+    guards: ['access', 'user', 'owner', 'subscription'],
+    note: '소유자만 삭제 확정, 유효한 구독 필요',
   },
 ]);
