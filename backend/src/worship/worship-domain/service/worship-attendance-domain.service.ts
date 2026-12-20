@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IWorshipAttendanceDomainService } from '../interface/worship-attendance-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { WorshipAttendanceModel } from '../../entity/worship-attendance.entity';
 import {
   Between,
@@ -14,7 +13,6 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
   SelectQueryBuilder,
   UpdateResult,
 } from 'typeorm';
@@ -41,20 +39,21 @@ import { DomainCursorPaginationResultDto } from '../../../common/dto/domain-curs
 import { MemberModel } from '../../../members/entity/member.entity';
 import { GetMemberWorshipAttendancesDto } from '../../../members/dto/request/worship/get-member-worship-attendances.dto';
 import { WorshipGroupIdsVo } from '../../vo/worship-group-ids.vo';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class WorshipAttendanceDomainService
   implements IWorshipAttendanceDomainService
 {
   constructor(
-    @InjectRepository(WorshipAttendanceModel)
-    private readonly repository: Repository<WorshipAttendanceModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(WorshipAttendanceModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(WorshipAttendanceModel);
   }
 
   private parseOrderOption(

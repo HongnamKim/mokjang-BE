@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { IWorshipEnrollmentDomainService } from '../interface/worship-enrollment-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { WorshipEnrollmentModel } from '../../entity/worship-enrollment.entity';
 import {
   In,
@@ -22,20 +21,21 @@ import { SimpleOfficerDto } from '../../../management/officers/dto/simple-office
 import { LowAttendanceMemberDto } from '../../../home/dto/low-attendance-member.dto';
 import { WorshipAttendanceModel } from '../../entity/worship-attendance.entity';
 import { WorshipGroupIdsVo } from '../../vo/worship-group-ids.vo';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class WorshipEnrollmentDomainService
   implements IWorshipEnrollmentDomainService
 {
   constructor(
-    @InjectRepository(WorshipEnrollmentModel)
-    private readonly repository: Repository<WorshipEnrollmentModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(WorshipEnrollmentModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(WorshipEnrollmentModel);
   }
 
   private initEnrollmentQb(

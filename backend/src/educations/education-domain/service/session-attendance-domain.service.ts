@@ -1,5 +1,4 @@
 import { ISessionAttendanceDomainService } from '../interface/session-attendance-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { SessionAttendanceModel } from '../../session-attendance/entity/session-attendance.entity';
 import {
   FindOptionsOrder,
@@ -8,7 +7,6 @@ import {
   IsNull,
   Not,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { EducationSessionModel } from '../../education-session/entity/education-session.entity';
@@ -17,6 +15,7 @@ import {
   BadRequestException,
   InternalServerErrorException,
   NotFoundException,
+  Injectable,
 } from '@nestjs/common';
 import { EducationEnrollmentModel } from '../../education-enrollment/entity/education-enrollment.entity';
 import { EducationTermModel } from '../../education-term/entity/education-term.entity';
@@ -29,19 +28,21 @@ import { UpdateAttendanceNoteDto } from '../../session-attendance/dto/request/up
 import { SessionAttendanceStatus } from '../../session-attendance/const/session-attendance-status.enum';
 import { UpdateAttendancePresentDto } from '../../session-attendance/dto/request/update-attendance-present.dto';
 import { AttendanceOrder } from '../../session-attendance/const/attendance-order.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+@Injectable()
 export class SessionAttendanceDomainService
   implements ISessionAttendanceDomainService
 {
   constructor(
-    @InjectRepository(SessionAttendanceModel)
-    private readonly sessionAttendanceRepository: Repository<SessionAttendanceModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getSessionAttendanceRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(SessionAttendanceModel)
-      : this.sessionAttendanceRepository;
+      : this.txHost.tx.getRepository(SessionAttendanceModel);
   }
 
   async createSessionAttendance(

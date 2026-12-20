@@ -6,23 +6,23 @@ import {
 import { IWorshipTargetGroupDomainService } from '../interface/worship-target-group-domain.service.interface';
 import { WorshipModel } from '../../entity/worship.entity';
 import { WorshipTargetGroupModel } from '../../entity/worship-target-group.entity';
-import { DeleteResult, In, QueryRunner, Repository } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
+import { DeleteResult, In, QueryRunner } from 'typeorm';
 import { GroupModel } from '../../../management/groups/entity/group.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class WorshipTargetGroupDomainService
   implements IWorshipTargetGroupDomainService
 {
   constructor(
-    @InjectRepository(WorshipTargetGroupModel)
-    private readonly repository: Repository<WorshipTargetGroupModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(WorshipTargetGroupModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(WorshipTargetGroupModel);
   }
 
   createWorshipTargetGroup(

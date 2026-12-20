@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IEducationEnrollmentsDomainService } from '../interface/education-enrollment-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EducationEnrollmentModel } from '../../education-enrollment/entity/education-enrollment.entity';
 import {
   FindOptionsOrder,
@@ -14,7 +13,6 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { EducationTermModel } from '../../education-term/entity/education-term.entity';
@@ -28,20 +26,21 @@ import {
 import { EducationEnrollmentException } from '../../education-enrollment/exception/education-enrollment.exception';
 import { EducationEnrollmentStatus } from '../../education-enrollment/const/education-enrollment-status.enum';
 import { EducationEnrollmentOrder } from '../../education-enrollment/const/education-enrollment-order.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationEnrollmentsDomainService
   implements IEducationEnrollmentsDomainService
 {
   constructor(
-    @InjectRepository(EducationEnrollmentModel)
-    private readonly educationEnrollmentsRepository: Repository<EducationEnrollmentModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getEducationEnrollmentsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationEnrollmentModel)
-      : this.educationEnrollmentsRepository;
+      : this.txHost.tx.getRepository(EducationEnrollmentModel);
   }
 
   private async isExistEnrollment(

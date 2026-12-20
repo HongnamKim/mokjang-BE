@@ -6,7 +6,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
   EducationTermColumns,
   EducationTermModel,
@@ -20,7 +19,6 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { EducationModel } from '../../education/entity/education.entity';
@@ -49,26 +47,25 @@ import { EducationReportSummarizedSelectQB } from '../../../report/education-rep
 import { MyScheduleStatusCountDto } from '../../../task/dto/my-schedule-status-count.dto';
 import { MemberModel } from '../../../members/entity/member.entity';
 import { ScheduleStatusOption } from '../../../home/const/schedule-status-option.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationTermDomainService implements IEducationTermDomainService {
   constructor(
-    @InjectRepository(EducationTermModel)
-    private readonly educationTermsRepository: Repository<EducationTermModel>,
-    @InjectRepository(EducationSessionModel)
-    private readonly educationSessionsRepository: Repository<EducationSessionModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getEducationTermsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationTermModel)
-      : this.educationTermsRepository;
+      : this.txHost.tx.getRepository(EducationTermModel);
   }
 
   private getEducationSessionRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationSessionModel)
-      : this.educationSessionsRepository;
+      : this.txHost.tx.getRepository(EducationSessionModel);
   }
 
   private assertValidateInChargeMember(member: ChurchUserModel) {

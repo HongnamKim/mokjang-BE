@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IWorshipDomainService } from '../interface/worship-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { WorshipModel } from '../../entity/worship.entity';
 import {
   FindOptionsOrder,
@@ -22,16 +21,19 @@ import { WorshipException } from '../../exception/worship.exception';
 import { CreateWorshipDto } from '../../dto/request/worship/create-worship.dto';
 import { UpdateWorshipDto } from '../../dto/request/worship/update-worship.dto';
 import { MemberModel } from '../../../members/entity/member.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class WorshipDomainService implements IWorshipDomainService {
   constructor(
-    @InjectRepository(WorshipModel)
-    private readonly repository: Repository<WorshipModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(WorshipModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(WorshipModel)
+      : this.txHost.tx.getRepository(WorshipModel);
   }
 
   countAllWorships(church: ChurchModel, qr: QueryRunner): Promise<number> {

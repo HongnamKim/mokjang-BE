@@ -1,5 +1,4 @@
 import { IEducationSessionDomainService } from '../interface/education-session-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EducationSessionModel } from '../../education-session/entity/education-session.entity';
 import {
   Between,
@@ -9,7 +8,6 @@ import {
   MoreThan,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { EducationTermModel } from '../../education-term/entity/education-term.entity';
@@ -17,6 +15,7 @@ import {
   BadRequestException,
   InternalServerErrorException,
   NotFoundException,
+  Injectable,
 } from '@nestjs/common';
 import { UpdateEducationSessionDto } from '../../education-session/dto/request/update-education-session.dto';
 import { CreateEducationSessionDto } from '../../education-session/dto/request/create-education-session.dto';
@@ -35,19 +34,21 @@ import { MyScheduleStatusCountDto } from '../../../task/dto/my-schedule-status-c
 import { session } from 'passport';
 import { EducationSessionStatus } from '../../education-session/const/education-session-status.enum';
 import { ScheduleStatusOption } from '../../../home/const/schedule-status-option.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+@Injectable()
 export class EducationSessionDomainService
   implements IEducationSessionDomainService
 {
   constructor(
-    @InjectRepository(EducationSessionModel)
-    private readonly educationSessionsRepository: Repository<EducationSessionModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getEducationSessionsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationSessionModel)
-      : this.educationSessionsRepository;
+      : this.txHost.tx.getRepository(EducationSessionModel);
   }
 
   async findEducationSessionsForCalendar(

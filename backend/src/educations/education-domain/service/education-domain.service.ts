@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EducationModel } from '../../education/entity/education.entity';
 import {
   FindOptionsOrder,
@@ -12,7 +11,6 @@ import {
   ILike,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { GetEducationDto } from '../../education/dto/get-education.dto';
@@ -27,18 +25,19 @@ import {
 import { ChurchUserModel } from '../../../church-user/entity/church-user.entity';
 import { MemberException } from '../../../members/exception/member.exception';
 import { EducationException } from '../../education/exception/education.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationDomainService implements IEducationDomainService {
   constructor(
-    @InjectRepository(EducationModel)
-    private readonly educationsRepository: Repository<EducationModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getEducationsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationModel)
-      : this.educationsRepository;
+      : this.txHost.tx.getRepository(EducationModel);
   }
 
   private async isExistEducationName(

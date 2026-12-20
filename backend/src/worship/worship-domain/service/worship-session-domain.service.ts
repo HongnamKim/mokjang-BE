@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IWorshipSessionDomainService } from '../interface/worship-session-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { WorshipSessionModel } from '../../entity/worship-session.entity';
 import {
   FindOptionsOrder,
@@ -33,18 +32,21 @@ import {
 import { session } from 'passport';
 import { AttendanceStatus } from '../../const/attendance-status.enum';
 import { WorshipGroupIdsVo } from '../../vo/worship-group-ids.vo';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class WorshipSessionDomainService
   implements IWorshipSessionDomainService
 {
   constructor(
-    @InjectRepository(WorshipSessionModel)
-    private readonly repository: Repository<WorshipSessionModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(WorshipSessionModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(WorshipSessionModel)
+      : this.txHost.tx.getRepository(WorshipSessionModel);
   }
 
   async findWorshipSessions(
