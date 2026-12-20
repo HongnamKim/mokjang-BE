@@ -3,3 +3,4 @@
 .env.test
 .env.dev
 /backend/.env
+.DS_Store
