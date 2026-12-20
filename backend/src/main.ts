@@ -6,10 +6,13 @@ import { TypeOrmExceptionFilter } from './common/filter/typeorm-exception.filter
 import * as cookieParser from 'cookie-parser';
 import { XssSanitizerPipe } from './common/pipe/xss-sanitizer.pipe';
 import helmet from 'helmet';
+import * as bodyParser from 'body-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser.default());
+  app.use(bodyParser.json({ limit: '20mb' }));
+  app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
   app.use(
     helmet({
       // 1. 콘덴츠 스니핑 방지
@@ -41,19 +44,28 @@ async function bootstrap() {
     }),
   );
 
-  // CORS 설정
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // CORS 설정 — 운영: ekkly.life 및 서브도메인(+임시 허용 출처)만, 그 외 환경: 모든 출처 허용
   app.enableCors({
     //origin: ['https://www.ekkly.life', 'https://www.app.ekkly.life'],
-    // origin: (origin, callback) => {
-    //   if (!origin) return callback(null, true);
-    //
-    //   if (/^https:\/\/([a-z0-9-]+\.)?ekkly\.life$/.test(origin)) {
-    //     callback(null, true); // ekkly.life 및 모든 서브도메인 허용
-    //   } else {
-    //     callback(new Error('Not allowed by CORS'), false);
-    //   }
-    // },
-    origin: true,
+    origin: isProduction
+      ? (origin, callback) => {
+          if (!origin) return callback(null, true);
+
+          if (/^https:\/\/([a-z0-9-]+\.)?ekkly\.life$/.test(origin)) {
+            callback(null, true); // ekkly.life 및 모든 서브도메인 허용
+          } else if (
+            // TODO: 임시 허용 — 로컬 프론트 개발용, 작업 끝나면 제거
+            origin === 'http://localhost:3000' ||
+            origin === 'http://localhost:3001'
+          ) {
+            callback(null, true);
+          } else {
+            callback(new Error('Not allowed by CORS'), false);
+          }
+        }
+      : true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
