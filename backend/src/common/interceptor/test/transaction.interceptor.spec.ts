@@ -14,6 +14,7 @@ function createFakes() {
   const calls: string[] = [];
   const qr: any = {
     isReleased: false,
+    // 오류 경로(핸들러 오류·커밋 실패)에서 실제 QueryRunner는 트랜잭션이 아직 활성 상태라 true로 고정한다
     isTransactionActive: true,
     connect: jest.fn(async () => {
       calls.push('connect');
@@ -52,6 +53,8 @@ function createFakes() {
  * [비즈니스 정책] 성공 시 커밋이 끝난 뒤 release 하고 값을 내보낸다.
  *   핸들러 오류 시 롤백 후 release 하고 오류를 전파한다(커밋하지 않음).
  *   커밋 실패 시 값을 내보내지 않고 release 후 오류를 전파한다.
+ *   롤백이 실패해도 release 하고 원래 오류를 전파한다.
+ *   트랜잭션 시작(connect/startTransaction) 실패 시 release 후 오류를 전파한다.
  */
 describe('TransactionInterceptor', () => {
   // 검증: 커밋이 끝나기 전에는 핸들러 결과가 방출되지 않고, release는 커밋 이후 1회 호출된다
@@ -97,9 +100,9 @@ describe('TransactionInterceptor', () => {
 
   // 검증: 핸들러 오류 시 롤백·release 후 같은 오류가 전파되고 커밋은 호출되지 않는다
   // 준비: 핸들러가 Error를 던지는 Observable 반환
-  // 기대: rollback 1회, commit 미호출, release 1회, 같은 오류 객체로 reject
+  // 기대: rollback 1회, commit 미호출, release 1회, 호출 순서 rollback→release, 같은 오류 객체로 reject
   it('핸들러 오류 시 롤백 후 오류를 전파하고 커밋하지 않는다', async () => {
-    const { qr, context, interceptor } = createFakes();
+    const { calls, qr, context, interceptor } = createFakes();
     const error = new Error('handler failed');
     const next: CallHandler = { handle: () => throwError(() => error) };
 
@@ -109,6 +112,41 @@ describe('TransactionInterceptor', () => {
     expect(qr.rollbackTransaction).toHaveBeenCalledTimes(1);
     expect(qr.commitTransaction).not.toHaveBeenCalled();
     expect(qr.release).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual([
+      'connect',
+      'startTransaction',
+      'rollback',
+      'release',
+    ]);
+  });
+
+  // 검증: 롤백이 실패해도 release는 1회 호출되고, 롤백 오류가 아니라 핸들러의 원래 오류가 전파된다
+  // 준비: 핸들러가 Error를 던지고, rollbackTransaction도 다른 Error로 reject
+  // 기대: release 1회, 핸들러 오류 객체로 reject
+  it('롤백이 실패해도 release 하고 원래 오류를 전파한다', async () => {
+    const { qr, context, interceptor } = createFakes();
+    const handlerError = new Error('handler failed');
+    qr.rollbackTransaction.mockRejectedValue(new Error('rollback failed'));
+    const next: CallHandler = { handle: () => throwError(() => handlerError) };
+
+    const result$ = await interceptor.intercept(context, next);
+
+    await expect(lastValueFrom(result$)).rejects.toBe(handlerError);
+    expect(qr.release).toHaveBeenCalledTimes(1);
+  });
+
+  // 검증: 트랜잭션 시작이 실패하면 release 후 오류를 전파하고 핸들러는 실행하지 않는다
+  // 준비: startTransaction이 Error('start failed')로 reject
+  // 기대: intercept가 같은 오류로 reject, release 1회, handle 미호출
+  it('트랜잭션 시작 실패 시 release 하고 오류를 전파한다', async () => {
+    const { qr, context, interceptor } = createFakes();
+    const error = new Error('start failed');
+    qr.startTransaction.mockRejectedValue(error);
+    const next: CallHandler = { handle: jest.fn(() => of('result')) };
+
+    await expect(interceptor.intercept(context, next)).rejects.toBe(error);
+    expect(qr.release).toHaveBeenCalledTimes(1);
+    expect(next.handle).not.toHaveBeenCalled();
   });
 
   // 검증: 커밋이 실패하면 성공 결과를 내보내지 않고 오류를 전파하며 release는 1회만 호출된다
@@ -124,7 +162,13 @@ describe('TransactionInterceptor', () => {
     const result$ = await interceptor.intercept(context, next);
 
     await expect(
-      lastValueFrom(result$).then((v) => emitted.push(v)),
+      new Promise<void>((resolve, reject) =>
+        result$.subscribe({
+          next: (v) => emitted.push(v),
+          error: reject,
+          complete: resolve,
+        }),
+      ),
     ).rejects.toBe(error);
     expect(emitted).toEqual([]);
     expect(qr.release).toHaveBeenCalledTimes(1);

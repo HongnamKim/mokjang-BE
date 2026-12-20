@@ -17,9 +17,15 @@ export class TransactionInterceptor implements NestInterceptor {
     next: CallHandler<any>,
   ): Promise<Observable<any>> {
     const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
+    try {
+      await queryRunner.connect();
 
-    await queryRunner.startTransaction();
+      await queryRunner.startTransaction();
+    } catch (e) {
+      await queryRunner.release();
+
+      throw e;
+    }
 
     const req: CustomRequest = context.switchToHttp().getRequest();
 
@@ -33,11 +39,16 @@ export class TransactionInterceptor implements NestInterceptor {
         return data;
       }),
       catchError(async (e) => {
-        if (queryRunner.isTransactionActive) {
-          await queryRunner.rollbackTransaction();
-        }
-        if (!queryRunner.isReleased) {
-          await queryRunner.release();
+        try {
+          if (queryRunner.isTransactionActive) {
+            await queryRunner.rollbackTransaction();
+          }
+        } catch {
+          // 롤백 실패가 원래 오류를 가리지 않게 한다
+        } finally {
+          if (!queryRunner.isReleased) {
+            await queryRunner.release();
+          }
         }
 
         throw e;
