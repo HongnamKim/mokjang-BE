@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { IDummyGroupDomainService } from '../interface/dummy-group-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { GroupModel } from '../../../management/groups/entity/group.entity';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class DummyGroupDomainService implements IDummyGroupDomainService {
   constructor(
-    @InjectRepository(GroupModel)
-    private readonly repository: Repository<GroupModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(GroupModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(GroupModel)
+      : this.txHost.tx.getRepository(GroupModel);
   }
 
   async createDummyGroups(church: ChurchModel, qr: QueryRunner) {

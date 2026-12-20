@@ -1,8 +1,7 @@
 import { IDummyMembersDomainService } from '../interface/dummy-members-domain.service.interface';
 import { CreateMemberDto } from '../../../members/dto/request/create-member.dto';
 import { MemberModel } from '../../../members/entity/member.entity';
-import { InjectRepository } from '@nestjs/typeorm';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { ChurchModel } from '../../../churches/entity/church.entity';
 import {
@@ -17,16 +16,19 @@ import {
 import { Gender } from '../../../members/const/enum/gender.enum';
 import { Marriage } from '../../../members/const/enum/marriage.enum';
 import { Baptism } from '../../../members/const/enum/baptism.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class DummyMembersDomainService implements IDummyMembersDomainService {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly membersRepository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getMembersRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.membersRepository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   private createDummyMemberModel(

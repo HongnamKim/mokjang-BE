@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { IDummyOfficerDomainService } from '../interface/dummy-officer-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { OfficerModel } from '../../../management/officers/entity/officer.entity';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class DummyOfficerDomainService implements IDummyOfficerDomainService {
   constructor(
-    @InjectRepository(OfficerModel)
-    private readonly repository: Repository<OfficerModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(OfficerModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(OfficerModel)
+      : this.txHost.tx.getRepository(OfficerModel);
   }
 
   async createDummyOfficers(church: ChurchModel, qr: QueryRunner) {
