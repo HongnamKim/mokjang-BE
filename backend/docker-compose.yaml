@@ -15,6 +15,9 @@ services:
   postgres-test:
     image: postgres:16
     build: .
+    # tmpfs 는 inode 상한이 있다. 매 테스트 TRUNCATE 가 만든 옛 relfilenode 빈 파일은 체크포인트 때까지 남아
+    # 기본 5분 주기로는 연속 실행 시 inode 가 고갈되므로, 허용 최솟값(30초)으로 줄인다.
+    command: postgres -c checkpoint_timeout=30s
     ports:
       - '5433:5432'
     tmpfs:

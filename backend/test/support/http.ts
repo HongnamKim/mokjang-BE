@@ -20,7 +20,7 @@ export function http(ctx: TestContext) {
     body: unknown,
     opts: RequestOptions = {},
   ): Promise<Response> => {
-    const req = request(ctx.app.getHttpServer())[method](path);
+    const req = request(ctx.baseUrl)[method](path);
 
     const cookies = opts.as === undefined ? [] : [accessCookie(ctx, opts.as)];
     cookies.push(...(opts.cookies ?? []));

@@ -25,6 +25,7 @@ export interface TestContext {
   jwt: JwtService;
   sms: FakeSmsClient;
   cache: Cache;
+  baseUrl: string;
 }
 
 export interface CreateTestAppOptions {
@@ -71,6 +72,10 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication({ logger: false });
   configureApp(app);
   await app.init();
+  // supertest 가 요청마다 listen(0)을 하면 와일드카드(::)로 바인딩되는데, macOS 에서 WebStorm/IntelliJ 가
+  // 127.0.0.1 의 같은 포트 번호를 쓰고 있으면 요청이 우리 앱이 아닌 IDE 서버로 간다. 127.0.0.1 에 한 번만 직접 listen 한다.
+  await app.listen(0, '127.0.0.1');
+  const baseUrl = await app.getUrl();
 
   // 크론 로직은 서비스 메서드를 직접 호출해 검증한다
   const cronJobs = moduleRef.get(SchedulerRegistry).getCronJobs();
@@ -83,6 +88,7 @@ export async function createTestApp(
     jwt: moduleRef.get(JwtService),
     sms,
     cache: moduleRef.get(CACHE_MANAGER),
+    baseUrl,
   };
 }
 
