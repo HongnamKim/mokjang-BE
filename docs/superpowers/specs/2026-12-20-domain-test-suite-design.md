@@ -22,7 +22,7 @@
 - 단계별 커버리지를 측정해 보고한다.
 
 **비목표**
-- 버그 수정. 테스트 작성 중 발견한 의심 동작은 기록만 하고 고치지 않는다(6.2 참고).
+- 버그 수정. 테스트 작성 중 발견한 의심 동작은 기록만 하고 고치지 않는다(6.2 참고). 예외 하나: `TransactionInterceptor`의 응답 후 커밋(5.10). **(사용자 결정)**
 - 외부 연동의 실제 호출 검증(문자 발송, OAuth 공급자 왕복). 가짜 객체로 대체한다.
 - CI 구축. 이번 범위는 로컬 실행까지다.
 - 커버리지 % 기준선(게이트) 설정. **(내 결정)** 숫자는 보고용이고, 완료 기준은 6.3의 케이스 체크리스트다.
@@ -38,7 +38,7 @@
 
 - 앱은 실행 디렉터리의 `.env`만 읽는다(`ConfigModule.forRoot()`, `envFilePath` 없음). 루트의 `.env.dev`, `.env.test`는 앱이 읽지 않으며 둘 다 Supabase 원격 DB를 가리킨다.
 - `DB_HOST`는 TypeORM `url` 옵션으로 쓰이므로 **연결 URL 전체**여야 한다.
-- `app.module.ts`에 배포에 영향 주는 변경은 피한다(dev가 main으로 머지된다). 단 4.6의 `main.ts` 정리는 예외로 두고 이유를 적는다.
+- `app.module.ts`에 배포에 영향 주는 변경은 피한다(dev가 main으로 머지된다). 예외: 5.6의 `main.ts` 정리, 5.10의 인터셉터 수정, 12절의 트랜잭션 전환. 각각 이유를 적는다.
 - 전역 파이프(`ValidationPipe`: `whitelist`, `forbidNonWhitelisted`, `transform`, `enableImplicitConversion` / `XssSanitizerPipe`)와 `cookie-parser`는 `AppModule`이 아니라 `main.ts`에서 등록된다. 테스트용 앱에도 똑같이 적용돼야 실제와 같은 동작을 검증한다.
 - 인증은 쿠키 기반이다. `AccessTokenGuard`가 `req.cookies[ACCESS_TOKEN_KEY]`에서 JWT(`{ id, type: AuthType.ACCESS }`, 숫자 enum: TEMP=0, ACCESS=1, REFRESH=2)를 꺼내 `JWT_SECRET`으로 검증한다.
 - 관리자 가드(`ChurchManagerGuard`)는 교회와 관리자를 전역 캐시에 5분간 저장한다(키 `church-${churchId}`, `manager-${userId}`).
@@ -119,8 +119,8 @@ jest의 setup 단계에서 `dotenv`로 `backend/.env.test`를 `process.env`에 �
 | 요청 횟수 제한(1초 10회) | 일반 테스트에서는 끈다. 제한 정책 자체는 별도 테스트 하나로 검증할지 빌더가 판단 |
 | 크론 | 앱 부팅 후 등록된 크론을 모두 멈춘다. 크론 로직은 4.2 기준 1에 따라 서비스 메서드를 직접 호출해 검증 |
 | 이벤트 처리기 | 비동기 처리기가 끝난 뒤 결과(알림 행 등)를 확인하도록 대기 방법을 헬퍼로 제공 |
-| 문자 발송(`MessageService`, coolsms provider) | 가짜 객체로 교체하고 호출 인자를 기록해 "인증번호 문자가 이 번호로 발송됐다"를 검증 |
-| OAuth 전략(구글·카카오·네이버) | 공급자 왕복은 테스트하지 않는다. OAuth 이후 단계(임시 사용자, 임시 토큰, 문자 인증, 가입)는 픽스처로 상태를 만들어 검증 |
+| 문자 발송 | `COOLSMS_CLIENT` 토큰(Solapi 클라이언트, `src/common/provider/coolsms.provider.ts`)을 `send` 호출을 기록하는 가짜 객체로 교체한다. `MessageService`의 템플릿·발신번호 조립은 실제 코드 그대로 실행되고, 테스트는 기록된 `send` 인자로 "인증번호 문자가 이 번호로 발송됐다"를 검증한다. 발송 실패 경로는 가짜 `send`가 예외를 던지게 해서 검증 |
+| OAuth 전략(구글·카카오·네이버) | 공급자 왕복은 테스트하지 않는다. 콜백(`/auth/login/<provider>/redirect`)은 `AuthGuard('<provider>')`를 `req.user = { provider, providerId }`를 넣는 가짜 가드로 교체해 콜백 이후 처리(기존 회원 → 홈, 신규 → `/register`, 쿠키 발급)를 검증한다. 로그인 시작 라우트(`/auth/login/<provider>`)는 공급자로 302 하는 것만 확인. 이후 단계(임시 사용자, 임시 토큰, 문자 인증, 가입)는 픽스처로 상태를 만들어 검증 |
 | 시각 | 날짜가 결과에 영향을 주는 테스트는 "현재 시각"을 고정한다. DB 드라이버 타이머가 멈추지 않도록 `Date`만 고정하는 방식을 쓴다. 테스트 프로세스는 `TZ=UTC`로 실행(앱 `.env`와 동일). DB 기본값(`createdAt` 등)은 DB 시계를 따르므로 이에 의존하는 단언은 피한다 |
 
 ### 5.8 인증 토큰과 픽스처 **(내 결정)**
@@ -129,18 +129,28 @@ jest의 setup 단계에서 `dotenv`로 `backend/.env.test`를 `process.env`에 �
 - 픽스처 빌더: 루트부터 쌓는 함수 묶음. 예) 사용자 → 교회(소유자) → 구독(유효/만료) → 교회 사용자(소유자/관리자/일반) → 권한 템플릿(지정 유닛) → 권한 스코프(전체/특정 그룹) → 교인 …
   - 기본값으로 바로 쓸 수 있고, 필요한 필드만 덮어쓸 수 있게 한다.
   - 픽스처는 **도메인 서비스나 Repository로 직접** 만든다(테스트 대상 API를 픽스처 생성에 쓰지 않는다 → 한 API가 깨졌을 때 무관한 테스트가 줄줄이 깨지는 것을 막음).
+- `ChurchManagerGuard`·`ChurchOwnerGuard`는 소유자도 예외 없이 `role ∈ {owner, manager}`, `leftAt IS NULL`, `isPermissionActive = true`, **교인(Member)과 연결된 ChurchUser**를 요구한다(`manager-domain.service.ts` `findManagerForPermissionCheck`). 소유자·관리자 픽스처는 기본값으로 이 조건을 모두 갖춘다. `SubscriptionGuard`는 `paymentSuccess = true`도 요구한다.
 - 단계가 진행되며 필요한 픽스처를 추가한다. 1단계에서 계정·교회·구독·권한 픽스처를 갖춘다.
 
 ### 5.9 파일 위치와 실행 **(내 결정)**
 
 - API 테스트: `backend/test/e2e/<도메인>/<기능>.e2e-spec.ts`
-- 서비스·단위 테스트: 대상 코드 옆 `src/<모듈>/test/*.spec.ts`(기존 관례 유지)
+- 단위 테스트(DB·앱 없이 도는 순수 함수, 인터셉터 등): 대상 코드 옆 `src/<모듈>/test/*.spec.ts`(기존 관례 유지)
+- 앱과 DB가 필요한 서비스 테스트(크론·이벤트 처리기 직접 호출): API 테스트와 같은 `backend/test/e2e/<도메인>/` 아래 `*.e2e-spec.ts`(같은 부팅·초기화 헬퍼를 쓰기 위해)
 - 공용 헬퍼(부팅, 토큰, 픽스처, DB 초기화, 가짜 객체): `backend/test/support/`
 - 기존 스캐폴딩 스펙 9개(`src/{auth,churches,common,user}/test/*.spec.ts`, `test/app.e2e-spec.ts`)는 아무것도 검증하지 않고 실패만 하므로 삭제한다. 이 파일들과 `test/jest-e2e.json`은 현재 `backend/.gitignore`의 `**/test/` 규칙 때문에 git 추적 밖에 있다(11절 참고).
 - 실행:
   - 준비: `docker compose up -d postgres-test`
   - 단위: `npm test` / API: `npm run test:e2e` / 합산 커버리지: 단위+API를 합쳐 한 번에 측정하는 스크립트 추가(구성 방식은 빌더 판단, 예: jest `projects`)
   - 특정 도메인만: jest 경로 필터로 실행 가능해야 한다.
+
+### 5.10 `TransactionInterceptor` 응답 후 커밋 수정 **(사용자 결정: 0단계에서 수정)**
+
+현재 `src/common/interceptor/transaction.interceptor.ts`는 `tap(async () => commit)`으로 커밋을 기다리지 않아 응답이 커밋보다 먼저 나간다. 커밋이 실패해도 클라이언트는 성공 응답을 받는다. 0단계에서 별도 커밋으로 고친다.
+
+- 수정 후 계약: 핸들러 결과는 **커밋이 끝난 뒤에** 응답으로 나간다. 핸들러 오류 시 롤백 후 오류 전파. 커밋 실패 시 오류 전파(성공 응답 없음). 모든 경로에서 연결 반환(release) 1회.
+- 인터셉터 단위 테스트로 위 계약을 고정한다(가짜 QueryRunner로 커밋 지연을 만들어 순서 확인).
+- 이 수정 덕분에 API 테스트는 응답 직후 DB를 바로 확인할 수 있다. 단 비동기 이벤트 처리기, `await` 없이 호출되는 처리(예: 로그아웃의 디바이스 삭제)는 조건이 맞을 때까지 기다리는 헬퍼로 확인한다.
 
 ## 6. 테스트 작성 규칙
 
@@ -221,8 +231,12 @@ describe('POST /churches/:churchId/members', () => {
 
 | 대상 | 적용 범위 | 결정 |
 |---|---|---|
-| 핸들러가 곧바로 `GoneException`(410)을 던지는 8개: `/subscribe`의 subscribe·restore·retry·upgrade·downgrade·cancel·expire, `POST /churches/trial` | 접근 정책 표에 행을 두고 "가드 통과 시 410"만 확인. 입력 검증·비즈니스 정책·부수 효과는 쓰지 않는다 | 설계자 추천, 사용자 이의 없음 |
+| 핸들러가 곧바로 `GoneException`(410)을 던지는 7개: `/subscribe`의 subscribe·restore·retry·upgrade·downgrade·cancel·expire | 접근 정책 표에 행을 두고 "가드 통과 시 410"만 확인. 입력 검증·비즈니스 정책·부수 효과는 쓰지 않는다. 단 `POST /subscribe/subscribe`는 파이프가 핸들러보다 먼저 돌아 잘못된 body면 400이 나므로, 유효한 body로 410을 확인한다 | 설계자 추천, 사용자 이의 없음 |
 | 개발 중에 쓰는 `POST /auth/test/sign-in`, `GET /auth/cookie-test` | 동작만 고정: test/sign-in은 존재하는 provider·providerId면 토큰 쿠키 발급, 없으면 오류 / cookie-test는 받은 쿠키를 그대로 반환. 입력 검증 조합은 쓰지 않는다 | **(사용자 결정: 개발 시 사용하므로 유지)** |
+
+`POST /churches/trial`, `DELETE /churches/trial-end-test`는 코드가 주석 처리되어 라우트가 없다(처음 설계의 410 목록에서 정정). 테스트 대상이 아니다.
+
+인증 없이 열려 있는 실제 동작 엔드포인트(`GET /churches`, `DELETE /subscribe/cleanup/manual/expired-trials`)와 본문이 비어 있는 `DELETE /churches/:churchId`는 줄이지 않고 6.3 체크리스트대로 현재 동작을 고정하고 `[확인 필요]`로 표시한다. **(내 결정)**
 
 test/sign-in 테스트의 엔드포인트 주석에는 "개발용 엔드포인트, 인증 없이 아무 계정으로 로그인 가능 — 운영 노출 시 보안 이슈(docs/operations.md 보안 항목)"을 명시한다. 나중에 운영에서 막기로 하면 이 테스트를 그 정책에 맞게 바꾼다.
 
@@ -245,8 +259,19 @@ test/sign-in 테스트의 엔드포인트 주석에는 "개발용 엔드포인�
 - **dev와 main의 설정 차이**: main은 `TypeOrmExceptionFilter` 활성, 쿠키 옵션·CORS·`synchronize`가 다르다. 테스트는 dev 동작 기준이므로 main에서 돌리면 일부 에러 응답 테스트가 다를 수 있다. main 머지 시 `main.ts`(5.6 추출)도 충돌 해결이 한 번 필요하다.
 - **실행 시간**: API 테스트가 늘수록 전체 실행이 분 단위가 된다. 평소에는 도메인 경로 필터로 일부만 실행한다.
 - **가짜 객체 어긋남**: 문자·OAuth 가짜 객체는 실제 연동 변경을 잡지 못한다.
-- **캐시 설계**: 관리자 캐시 키가 교회 구분 없이 `manager-${userId}`다. 테스트 중 동작이 의도와 다르게 보이면 6.2에 따라 `[확인 필요]`로 기록한다.
+- **캐시 보안 문제(수정 보류)**: 관리자 캐시 키 `manager-${userId}`에 교회 ID가 없어 5분 안에 다른 교회 데이터에 접근할 수 있고, `church-${id}` 캐시는 지워지지 않으며 캐시 히트 시 구독 만료 검사가 무력화된다. 2026-12-20 사용자 결정으로 기록만 하고 넘어간다(`docs/operations.md` 5절 보안 4번, 데이터 정합성 13번). 테스트는 각 테스트 전에 캐시를 비우므로 이 문제에 걸리지 않는다. 이 동작을 고정하는 테스트는 쓰지 않는다(고칠 때 테스트를 추가).
 
 ## 11. 테스트 파일의 git 추적 **(사용자 결정)**
 
 현재 `backend/.gitignore` 21행의 `**/test/` 규칙(2024-11-22 "git cache clean" 커밋에서 추가) 때문에 모든 `test/` 폴더가 git에서 무시되어, 추적 중인 spec 파일이 0개다. 0단계에서 이 규칙을 삭제해 테스트 코드(`backend/test/**`, `src/**/test/**`, `test/jest-e2e.json`)가 커밋되게 한다. 커버리지 결과물은 기존 `/coverage` 규칙으로 계속 제외된다. 규칙 삭제 직후 드러나는 기존 스캐폴딩 spec은 5.9에 따라 같은 단계에서 삭제한다.
+
+## 12. 트랜잭션 전환 (`@Transactional()`) **(사용자 결정: 테스트가 완료된 도메인부터 전환)**
+
+컨트롤러에서 연결을 잡는 `TransactionInterceptor` + `qr` 인자 전달 방식을, 서비스 메서드에 `@Transactional()`을 붙이는 방식으로 바꾼다. 연결은 트랜잭션 구간에서만 잡고 커밋은 서비스 계층에서 끝난다.
+
+- **순서 규칙**: 어떤 도메인이든 6.3 체크리스트를 채운 테스트가 먼저 있어야 전환한다. 전환 후 그 도메인의 테스트가 **수정 없이** 통과해야 완료다. 테스트가 바뀌어야 한다면 동작이 바뀐 것이므로 멈추고 사용자에게 보고한다.
+- **라이브러리 (내 결정)**: `nestjs-cls` + `@nestjs-cls/transactional` + `@nestjs-cls/transactional-adapter-typeorm`. 버전은 NestJS 10과 호환되는 것을 전환 계획에서 확정한다.
+- **점진 전환 방식 (내 결정)**: 도메인 서비스마다 있는 `qr ? qr.manager.getRepository(X) : this.xRepository` 도우미(55개 파일)를 "qr이 있으면 qr, 없으면 현재 CLS 트랜잭션의 EntityManager(트랜잭션 밖이면 기본 EntityManager)"로 바꾼다. 이 변경은 동작을 바꾸지 않으므로 전환된 응용 서비스와 아직 전환되지 않은 코드가 함께 동작한다. 그다음 도메인 단위로 응용 서비스에 `@Transactional()`을 붙이고 컨트롤러의 `@UseTransaction()`/`@QueryRunner()`와 `qr` 인자를 걷어낸다.
+- **특수 경로 (내 결정)**: 오답 시 시도 횟수 증가를 커밋하기 위해 `ConflictException`이면 커밋하는 서비스(`user.service.ts` 번호 인증, `churches.service.ts` 교회 삭제 확인), 서비스가 직접 `createQueryRunner()`로 트랜잭션을 여는 크론·이벤트 처리기(6곳)는 기존 동작(테스트로 고정된)을 유지하는 방식으로 옮긴다(예: 전파 옵션 `RequiresNew`). HTTP 밖 진입점의 CLS 컨텍스트 처리 방법은 전환 계획에서 정한다.
+- **종료 조건**: 마지막 도메인 전환 후 `TransactionInterceptor`, `@UseTransaction()`, `@QueryRunner()` 데코레이터를 제거한다.
+- **계획 단위**: 각 단계의 테스트 계획을 실행한 뒤, 그 단계 도메인의 전환 계획을 따로 세운다. 첫 전환 계획(라이브러리 도입 + 도우미 일괄 변경 + 1단계 도메인 전환)은 0~1단계 테스트 계획 실행 후에 작성한다.
