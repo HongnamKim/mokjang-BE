@@ -231,7 +231,10 @@ import { DeviceModel } from './notification/entity/device.entity';
           // 교회 일정표/이벤트
           ChurchEventModel,
         ],
-        synchronize: true, //false,
+        // 개발 환경에서만 엔티티 기준 스키마 자동 동기화, 운영은 false
+        synchronize:
+          configService.get<string>(ENV_VARIABLE_KEY.NODE_ENV) ===
+          'development',
       }),
       inject: [ConfigService],
     }),
