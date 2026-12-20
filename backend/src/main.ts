@@ -1,18 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { TypeOrmExceptionFilter } from './common/filter/typeorm-exception.filter';
-import * as cookieParser from 'cookie-parser';
-import { XssSanitizerPipe } from './common/pipe/xss-sanitizer.pipe';
 import helmet from 'helmet';
-import * as bodyParser from 'body-parser';
+import { configureApp } from './app.setup';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.use(cookieParser.default());
-  app.use(bodyParser.json({ limit: '20mb' }));
-  app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
+  configureApp(app);
   app.use(
     helmet({
       // 1. 콘덴츠 스니핑 방지
@@ -70,21 +64,6 @@ async function bootstrap() {
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
-
-  // class-validator, transformer 설정
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-      whitelist: true,
-      forbidNonWhitelisted: true,
-    }),
-    new XssSanitizerPipe(),
-  );
-
-  app.useGlobalFilters(new TypeOrmExceptionFilter());
 
   //app.useGlobalGuards(new GetHandlerGuard());
 
