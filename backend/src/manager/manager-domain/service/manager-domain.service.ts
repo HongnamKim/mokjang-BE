@@ -8,10 +8,8 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
 import { ChurchUserModel } from '../../../church-user/entity/church-user.entity';
 import { ManagerOrder } from '../../const/manager-order.enum';
 import {
@@ -24,6 +22,7 @@ import {
   ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
+  Injectable,
 } from '@nestjs/common';
 import { ManagerException } from '../../exception/manager.exception';
 import { PermissionTemplateModel } from '../../../permission/entity/permission-template.entity';
@@ -39,15 +38,19 @@ import {
   MemberSummarizedSelect,
 } from '../../../members/const/member-find-options.const';
 import { GetManagersByPermissionTemplateDto } from '../../../permission/dto/template/request/get-managers-by-permission-template.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+@Injectable()
 export class ManagerDomainService implements IManagerDomainService {
   constructor(
-    @InjectRepository(ChurchUserModel)
-    private readonly repository: Repository<ChurchUserModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(ChurchUserModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(ChurchUserModel)
+      : this.txHost.tx.getRepository(ChurchUserModel);
   }
 
   async findManagers(

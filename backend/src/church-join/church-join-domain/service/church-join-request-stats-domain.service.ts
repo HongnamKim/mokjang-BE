@@ -6,6 +6,8 @@ import { QueryRunner, Repository } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { ChurchJoinRequestConstraints } from '../../const/church-join-request.constraints';
 import { ChurchJoinException } from '../../exception/church-join.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class ChurchJoinRequestStatsDomainService
@@ -14,10 +16,13 @@ export class ChurchJoinRequestStatsDomainService
   constructor(
     @InjectRepository(ChurchJoinStatModel)
     private readonly repository: Repository<ChurchJoinStatModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(ChurchJoinStatModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(ChurchJoinStatModel)
+      : this.txHost.tx.getRepository(ChurchJoinStatModel);
   }
 
   async increaseAttemptsCount(user: UserModel, qr?: QueryRunner) {

@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IChurchUserDomainService } from './interface/church-user-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import {
   DeleteResult,
@@ -15,7 +14,6 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ChurchUserModel } from '../../entity/church-user.entity';
@@ -30,18 +28,19 @@ import {
 import { GetChurchUsersDto } from '../../dto/request/get-church-users.dto';
 import { ChurchUserOrder } from '../../const/church-user-order.enum';
 import { ChurchUserException } from '../../exception/church-user.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class ChurchUserDomainService implements IChurchUserDomainService {
   constructor(
-    @InjectRepository(ChurchUserModel)
-    private readonly churchUserRepository: Repository<ChurchUserModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getChurchUserRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(ChurchUserModel)
-      : this.churchUserRepository;
+      : this.txHost.tx.getRepository(ChurchUserModel);
   }
 
   async assertCanRequestJoinChurch(

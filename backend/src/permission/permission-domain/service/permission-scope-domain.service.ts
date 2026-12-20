@@ -11,6 +11,8 @@ import {
 import { ChurchUserModel } from '../../../church-user/entity/church-user.entity';
 import { GroupModel } from '../../../management/groups/entity/group.entity';
 import { PermissionScopeException } from '../../exception/permission-scope.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class PermissionScopeDomainService
@@ -19,12 +21,13 @@ export class PermissionScopeDomainService
   constructor(
     @InjectRepository(PermissionScopeModel)
     private readonly permissionScopeRepository: Repository<PermissionScopeModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(PermissionScopeModel)
-      : this.permissionScopeRepository;
+      : this.txHost.tx.getRepository(PermissionScopeModel);
   }
 
   async findPermissionScopeByChurchUserId(

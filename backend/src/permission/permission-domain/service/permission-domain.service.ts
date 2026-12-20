@@ -6,14 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IPermissionDomainService } from './interface/permission-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PermissionUnitModel } from '../../entity/permission-unit.entity';
 import {
   FindOptionsOrder,
   FindOptionsRelations,
   In,
   QueryRunner,
-  Repository,
 } from 'typeorm';
 import { DomainType } from '../../const/domain-type.enum';
 import {
@@ -27,26 +25,25 @@ import { CreatePermissionTemplateDto } from '../../dto/template/request/create-p
 import { UpdatePermissionTemplateDto } from '../../dto/template/request/update-permission-template.dto';
 import { PermissionException } from '../../exception/permission.exception';
 import { MAX_PERMISSION_TEMPLATE_COUNT } from '../../constraints/permission.constraints';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class PermissionDomainService implements IPermissionDomainService {
   constructor(
-    @InjectRepository(PermissionUnitModel)
-    private readonly permissionUnitRepository: Repository<PermissionUnitModel>,
-    @InjectRepository(PermissionTemplateModel)
-    private readonly permissionTemplateRepository: Repository<PermissionTemplateModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getUnitRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(PermissionUnitModel)
-      : this.permissionUnitRepository;
+      : this.txHost.tx.getRepository(PermissionUnitModel);
   }
 
   private getTemplateRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(PermissionTemplateModel)
-      : this.permissionTemplateRepository;
+      : this.txHost.tx.getRepository(PermissionTemplateModel);
   }
 
   findPermissionUnits(domain?: DomainType): Promise<PermissionUnitModel[]> {
