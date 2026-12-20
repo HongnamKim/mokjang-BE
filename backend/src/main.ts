@@ -84,7 +84,7 @@ async function bootstrap() {
     new XssSanitizerPipe(),
   );
 
-  //app.useGlobalFilters(new TypeOrmExceptionFilter());
+  app.useGlobalFilters(new TypeOrmExceptionFilter());
 
   //app.useGlobalGuards(new GetHandlerGuard());
 
@@ -96,7 +96,8 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  // 운영은 숨긴 경로, 그 외 환경은 /api
+  SwaggerModule.setup(isProduction ? 'rhjPSm53yBnIM33h' : 'api', app, document);
 
   await app.listen(process.env.PORT ?? 3000);
 }
