@@ -281,7 +281,7 @@ export class UserDomainService implements IUserDomainService {
 
   async startFreeTrial(
     user: UserModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getUserRepository(qr);
 
@@ -299,7 +299,7 @@ export class UserDomainService implements IUserDomainService {
 
   async expireTrials(
     expiredUserIds: number[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getUserRepository(qr);
 

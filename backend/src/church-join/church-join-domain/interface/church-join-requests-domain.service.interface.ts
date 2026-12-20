@@ -60,5 +60,5 @@ export interface IChurchJoinRequestDomainService {
     qr?: QueryRunner,
   ): Promise<ChurchJoinModel>;
 
-  isExistJoinRequest(user: UserModel, qr: QueryRunner): Promise<boolean>;
+  isExistJoinRequest(user: UserModel, qr?: QueryRunner): Promise<boolean>;
 }

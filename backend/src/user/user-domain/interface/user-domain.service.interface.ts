@@ -62,11 +62,11 @@ export interface IUserDomainService {
     qr: QueryRunner,
   ): Promise<void>;
 
-  startFreeTrial(user: UserModel, qr: QueryRunner): Promise<UpdateResult>;
+  startFreeTrial(user: UserModel, qr?: QueryRunner): Promise<UpdateResult>;
 
   expireTrials(
     expiredUserIds: number[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   deleteUser(user: UserModel, qr?: QueryRunner): Promise<UpdateResult>;

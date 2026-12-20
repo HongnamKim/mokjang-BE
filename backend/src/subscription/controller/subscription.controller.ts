@@ -10,15 +10,12 @@ import {
 } from '@nestjs/common';
 import { SubscriptionService } from '../service/subscription.service';
 import { AccessTokenGuard } from '../../auth/guard/jwt.guard';
-import { QueryRunner } from '../../common/decorator/query-runner.decorator';
-import { QueryRunner as QR } from 'typeorm';
 import { ApiOperation } from '@nestjs/swagger';
 import { SubscribePlanDto } from '../dto/request/subscribe-plan.dto';
 import { UserGuard } from '../../user/guard/user.guard';
 import { User } from '../../user/decorator/user.decorator';
 import { UserModel } from '../../user/entity/user.entity';
 import { SubscriptionCronService } from '../service/subscription-cron.service';
-import { UseTransaction } from '../../common/decorator/use-transaction.decorator';
 
 @Controller()
 export class SubscriptionController {
@@ -43,9 +40,8 @@ export class SubscriptionController {
   })
   @Post('trial')
   @UseGuards(AccessTokenGuard, UserGuard)
-  @UseTransaction()
-  startFreeTrial(@User() user: UserModel, @QueryRunner() qr: QR) {
-    return this.subscriptionService.startFreeTrial(user, qr);
+  startFreeTrial(@User() user: UserModel) {
+    return this.subscriptionService.startFreeTrial(user);
   }
 
   @ApiOperation({
@@ -57,15 +53,10 @@ export class SubscriptionController {
       '<p>기존 소유한 교회가 있을 경우 해당 교회와 연결합니다.</p>',
   })
   @Post('subscribe')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  subscribePlan(
-    @User() user: UserModel,
-    @Body() dto: SubscribePlanDto,
-    @QueryRunner() qr: QR,
-  ) {
+  subscribePlan(@User() user: UserModel, @Body() dto: SubscribePlanDto) {
     throw new GoneException();
-    return this.subscriptionService.subscribePlan(user, dto, qr);
+    return this.subscriptionService.subscribePlan(user, dto);
   }
 
   @ApiOperation({
@@ -74,11 +65,10 @@ export class SubscriptionController {
     description: '취소된 구독을 복구합니다.',
   })
   @Post('restore')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  restoreSubscription(@User() user: UserModel, @QueryRunner() qr: QR) {
+  restoreSubscription(@User() user: UserModel) {
     throw new GoneException();
-    return this.subscriptionService.restoreSubscription(user, qr);
+    return this.subscriptionService.restoreSubscription(user);
   }
 
   @ApiOperation({
@@ -87,11 +77,10 @@ export class SubscriptionController {
     description: '현재 구독의 status 가 FAILED 일떄만 사용 가능합니다.',
   })
   @Post('retry')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  retryPurchase(@User() user: UserModel, @QueryRunner() qr: QR) {
+  retryPurchase(@User() user: UserModel) {
     throw new GoneException();
-    return this.subscriptionService.retryPurchase(user, qr);
+    return this.subscriptionService.retryPurchase(user);
   }
 
   @ApiOperation({ deprecated: true, summary: '구독 플랜 업그레이드 (미구현)' })
@@ -118,11 +107,10 @@ export class SubscriptionController {
       '<p>구독 취소합니다. 남은 기간동안 ACTIVE 와 동일한 권리를 갖습니다.</p>',
   })
   @Delete('cancel')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  cancelPlan(@User() user: UserModel, @QueryRunner() qr: QR) {
+  cancelPlan(@User() user: UserModel) {
     throw new GoneException();
-    return this.subscriptionService.cancelSubscription(user, qr);
+    return this.subscriptionService.cancelSubscription(user);
   }
 
   @ApiOperation({
@@ -133,17 +121,15 @@ export class SubscriptionController {
       '<p>만료된 상황을 테스트하기 위한 엔드포인트입니다.</p>',
   })
   @Delete('expire')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  expirePlan(@User() user: UserModel, @QueryRunner() qr: QR) {
+  expirePlan(@User() user: UserModel) {
     throw new GoneException();
-    return this.subscriptionService.expireSubscription(user, qr);
+    return this.subscriptionService.expireSubscription(user);
   }
 
   @ApiOperation({ summary: '만료된 무료 체험 데이터 삭제' })
   @Delete('cleanup/manual/expired-trials')
-  @UseTransaction()
-  cleanupExpiredTrials(@QueryRunner() qr: QR) {
-    return this.subscriptionCronService.cleanupExpiredTrialsManual(qr);
+  cleanupExpiredTrials() {
+    return this.subscriptionCronService.cleanupExpiredTrialsManual();
   }
 }

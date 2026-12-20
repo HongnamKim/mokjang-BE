@@ -308,7 +308,7 @@ export class ChurchesDomainService implements IChurchesDomainService {
   async updateSubscription(
     church: ChurchModel,
     subscription: SubscriptionModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const repository = this.getChurchRepository(qr);
 
@@ -587,7 +587,7 @@ export class ChurchesDomainService implements IChurchesDomainService {
 
   async cleanupExpiredTrials(
     expiredChurches: ChurchModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<DeleteResult> {
     const repository = this.getChurchRepository(qr);
 

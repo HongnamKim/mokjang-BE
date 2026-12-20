@@ -284,7 +284,10 @@ export class ChurchJoinRequestsDomainService
     return joinRequest;
   }
 
-  async isExistJoinRequest(user: UserModel, qr: QueryRunner): Promise<boolean> {
+  async isExistJoinRequest(
+    user: UserModel,
+    qr?: QueryRunner,
+  ): Promise<boolean> {
     const repository = this.getRepository(qr);
 
     const joinRequest = await repository.findOne({

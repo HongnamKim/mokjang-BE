@@ -13,7 +13,7 @@ import {
   ISUBSCRIPTION_DOMAIN_SERVICE,
   ISubscriptionDomainService,
 } from '../subscription-domain/interface/subscription-domain.service.interface';
-import { QueryRunner } from 'typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { UserRole } from '../../user/const/user-role.enum';
 import { UserModel } from '../../user/entity/user.entity';
 import { SubscribePlanDto } from '../dto/request/subscribe-plan.dto';
@@ -55,7 +55,8 @@ export class SubscriptionService {
     return this.subscriptionDomainService.findSubscriptionByUser(user);
   }
 
-  async startFreeTrial(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async startFreeTrial(user: UserModel) {
     if (user.role !== UserRole.NONE) {
       throw new ForbiddenException(
         '교회에 가입된 사용자는 무료체험을 신청할 수 없습니다.',
@@ -63,7 +64,7 @@ export class SubscriptionService {
     }
 
     const isExistJoinRequest =
-      await this.churchJoinRequestDomainService.isExistJoinRequest(user, qr);
+      await this.churchJoinRequestDomainService.isExistJoinRequest(user);
 
     if (isExistJoinRequest) {
       throw new ConflictException('대기중인 교회 가입 신청 이력이 있습니다.');
@@ -75,21 +76,21 @@ export class SubscriptionService {
     }
 
     const trialSubscription =
-      await this.subscriptionDomainService.createFreeTrial(user, qr);
+      await this.subscriptionDomainService.createFreeTrial(user);
 
-    await this.userDomainService.startFreeTrial(user, qr);
+    await this.userDomainService.startFreeTrial(user);
 
     return trialSubscription;
   }
 
-  async subscribePlan(user: UserModel, dto: SubscribePlanDto, qr: QueryRunner) {
+  @Transactional()
+  async subscribePlan(user: UserModel, dto: SubscribePlanDto) {
     const paymentMethod =
-      await this.paymentMethodDomainService.findUserPaymentMethod(user, qr);
+      await this.paymentMethodDomainService.findUserPaymentMethod(user);
 
     const newPlan = await this.subscriptionDomainService.subscribePlan(
       user,
       dto,
-      qr,
     );
 
     // 기존 교회가 있을 경우
@@ -103,16 +104,11 @@ export class SubscriptionService {
         );
       }
 
-      await this.churchesDomainService.updateSubscription(
-        oldChurch,
-        newPlan,
-        qr,
-      );
+      await this.churchesDomainService.updateSubscription(oldChurch, newPlan);
 
       await this.subscriptionDomainService.updateSubscriptionStatus(
         newPlan,
         SubscriptionStatus.ACTIVE,
-        qr,
       );
     }
 
@@ -129,12 +125,13 @@ export class SubscriptionService {
     return new PostSubscribePlanResponseDto(newPlan);
   }
 
-  async restoreSubscription(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async restoreSubscription(user: UserModel) {
     const canceledSubscription =
       await this.subscriptionDomainService.findSubscriptionModelByStatus(
         user,
         SubscriptionStatus.CANCELED,
-        qr,
+        undefined,
         { church: true },
       );
 
@@ -145,16 +142,13 @@ export class SubscriptionService {
     await this.subscriptionDomainService.restoreSubscription(
       canceledSubscription,
       restoreStatus,
-      qr,
     );
   }
 
-  async retryPurchase(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async retryPurchase(user: UserModel) {
     const subscription =
-      await this.subscriptionDomainService.findFailedSubscriptionModel(
-        user,
-        qr,
-      );
+      await this.subscriptionDomainService.findFailedSubscriptionModel(user);
 
     if (subscription.status === SubscriptionStatus.CANCELED) {
       throw new ConflictException(
@@ -163,12 +157,11 @@ export class SubscriptionService {
     }
 
     const paymentMethod =
-      await this.paymentMethodDomainService.findUserPaymentMethod(user, qr);
+      await this.paymentMethodDomainService.findUserPaymentMethod(user);
 
     await this.subscriptionDomainService.updatePaymentSuccess(
       subscription,
       true,
-      qr,
     );
 
     try {
@@ -182,9 +175,10 @@ export class SubscriptionService {
     }
   }
 
-  async cancelSubscription(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async cancelSubscription(user: UserModel) {
     const subscription =
-      await this.subscriptionDomainService.findSubscriptionByUser(user, qr);
+      await this.subscriptionDomainService.findSubscriptionByUser(user);
 
     if (subscription.status === SubscriptionStatus.CANCELED) {
       return subscription;
@@ -195,7 +189,6 @@ export class SubscriptionService {
     await this.subscriptionDomainService.cancelSubscription(
       subscription,
       canceledDate,
-      qr,
     );
 
     subscription.status = SubscriptionStatus.CANCELED;
@@ -206,17 +199,16 @@ export class SubscriptionService {
     return subscription;
   }
 
-  async expireSubscription(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async expireSubscription(user: UserModel) {
     const canceledSubscription =
       await this.subscriptionDomainService.findSubscriptionModelByStatus(
         user,
         SubscriptionStatus.CANCELED,
-        qr,
       );
 
     await this.subscriptionDomainService.expireSubscriptionForTest(
       canceledSubscription,
-      qr,
     );
 
     return 'expired';

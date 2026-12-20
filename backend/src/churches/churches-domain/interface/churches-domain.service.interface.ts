@@ -59,7 +59,7 @@ export interface IChurchesDomainService {
   updateSubscription(
     church: ChurchModel,
     subscription: SubscriptionModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   deleteChurch(church: ChurchModel, qr?: QueryRunner): Promise<UpdateResult>;
@@ -133,7 +133,7 @@ export interface IChurchesDomainService {
 
   cleanupExpiredTrials(
     expiredChurches: ChurchModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<DeleteResult>;
 
   findWorshipNotificationTargets(

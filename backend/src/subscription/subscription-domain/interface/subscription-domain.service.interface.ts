@@ -10,7 +10,10 @@ export const ISUBSCRIPTION_DOMAIN_SERVICE = Symbol(
 );
 
 export interface ISubscriptionDomainService {
-  createFreeTrial(user: UserModel, qr: QueryRunner): Promise<SubscriptionModel>;
+  createFreeTrial(
+    user: UserModel,
+    qr?: QueryRunner,
+  ): Promise<SubscriptionModel>;
 
   findSubscriptionModelByStatus(
     user: UserModel,
@@ -56,7 +59,7 @@ export interface ISubscriptionDomainService {
   restoreSubscription(
     canceledSubscription: SubscriptionModel,
     restoreStatus: SubscriptionStatus,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   updatePaymentSuccess(
@@ -80,12 +83,12 @@ export interface ISubscriptionDomainService {
   cancelSubscription(
     subscription: SubscriptionModel,
     canceledDate: Date,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   expireSubscriptionForTest(
     subscription: SubscriptionModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   // ---------- 무료 체험 관련 ----------
@@ -95,10 +98,10 @@ export interface ISubscriptionDomainService {
     qr?: QueryRunner,
   ): Promise<SubscriptionModel>;
 
-  findExpiredTrials(qr: QueryRunner): Promise<SubscriptionModel[]>;
+  findExpiredTrials(qr?: QueryRunner): Promise<SubscriptionModel[]>;
 
   expireTrialSubscriptions(
     expiredTrials: SubscriptionModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 }

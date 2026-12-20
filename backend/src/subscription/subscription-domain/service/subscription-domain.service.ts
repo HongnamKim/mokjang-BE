@@ -58,7 +58,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
 
   createFreeTrial(
     user: UserModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<SubscriptionModel> {
     const repository = this.getRepository(qr);
 
@@ -125,7 +125,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
   async restoreSubscription(
     subscription: SubscriptionModel,
     restoreStatus: SubscriptionStatus,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const repository = this.getRepository(qr);
 
@@ -186,7 +186,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
   async cancelSubscription(
     subscription: SubscriptionModel,
     canceledDate: Date,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getRepository(qr);
 
@@ -340,7 +340,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
     return subscription;
   }
 
-  findExpiredTrials(qr: QueryRunner): Promise<SubscriptionModel[]> {
+  findExpiredTrials(qr?: QueryRunner): Promise<SubscriptionModel[]> {
     const repository = this.getRepository(qr);
 
     return repository.find({
@@ -362,7 +362,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
 
   async expireSubscriptionForTest(
     subscription: SubscriptionModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getRepository(qr);
 
@@ -387,7 +387,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
 
   async expireTrialSubscriptions(
     expiredTrials: SubscriptionModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getRepository(qr);
 

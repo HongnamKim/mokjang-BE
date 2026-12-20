@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DataSource, QueryRunner } from 'typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { ChurchModel } from '../../churches/entity/church.entity';
 import {
   ISUBSCRIPTION_DOMAIN_SERVICE,
@@ -17,8 +17,6 @@ import {
 @Injectable()
 export class SubscriptionCronService {
   constructor(
-    private readonly dataSource: DataSource,
-
     @Inject(IUSER_DOMAIN_SERVICE)
     private readonly userDomainService: IUserDomainService,
     @Inject(ICHURCHES_DOMAIN_SERVICE)
@@ -27,25 +25,25 @@ export class SubscriptionCronService {
     private readonly subscriptionDomainService: ISubscriptionDomainService,
   ) {}
 
-  async cleanupExpiredTrialsManual(qr: QueryRunner) {
+  @Transactional()
+  async cleanupExpiredTrialsManual() {
     const expiredTrials =
-      await this.subscriptionDomainService.findExpiredTrials(qr);
+      await this.subscriptionDomainService.findExpiredTrials();
 
     const expiredUserIds = expiredTrials
       .filter((trial) => trial.userId)
       .map((trial) => trial.userId) as number[];
 
-    await this.userDomainService.expireTrials(expiredUserIds, qr);
+    await this.userDomainService.expireTrials(expiredUserIds);
 
     const expiredChurches = expiredTrials
       .filter((trial) => trial.church)
       .map((trial) => trial.church) as ChurchModel[];
 
-    await this.churchesDomainService.cleanupExpiredTrials(expiredChurches, qr);
+    await this.churchesDomainService.cleanupExpiredTrials(expiredChurches);
 
     await this.subscriptionDomainService.expireTrialSubscriptions(
       expiredTrials,
-      qr,
     );
 
     return { expiredCount: expiredTrials.length, timestamp: new Date() };
@@ -53,18 +51,8 @@ export class SubscriptionCronService {
 
   //@Cron()
   async cleanupExpiredTrialsAuto() {
-    const qr = this.dataSource.createQueryRunner();
-    await qr.connect();
-    await qr.startTransaction();
-
     try {
-      await this.cleanupExpiredTrialsManual(qr);
-
-      await qr.commitTransaction();
-    } catch {
-      await qr.rollbackTransaction();
-    } finally {
-      await qr.release();
-    }
+      await this.cleanupExpiredTrialsManual();
+    } catch {}
   }
 }
