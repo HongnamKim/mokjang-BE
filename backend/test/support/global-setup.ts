@@ -1,6 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
-import { assertSafeTestDatabase, loadTestEnv } from './env';
+import {
+  assertConnectedToTestDatabase,
+  assertSafeTestDatabase,
+  loadTestEnv,
+} from './env';
 
 export default async () => {
   loadTestEnv();
@@ -11,6 +15,9 @@ export default async () => {
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: false,
   });
-  await app.get(DataSource).synchronize(true);
+  const dataSource = app.get(DataSource);
+  // 스키마를 지우기(DROP) 직전에 실제 접속한 DB 를 한 번 더 확인한다
+  await assertConnectedToTestDatabase(dataSource);
+  await dataSource.synchronize(true);
   await app.close();
 };

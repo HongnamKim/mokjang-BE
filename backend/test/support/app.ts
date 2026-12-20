@@ -16,6 +16,7 @@ import { COOLSMS_CLIENT } from '../../src/common/provider/coolsms.provider';
 import { SsoEnum } from '../../src/auth/const/enum/sso.enum';
 import { OauthDto } from '../../src/auth/dto/oauth.dto';
 import { PermissionUnitModel } from '../../src/permission/entity/permission-unit.entity';
+import { assertConnectedToTestDatabase } from './env';
 import { FakeSmsClient } from './fake-sms';
 
 export interface TestContext {
@@ -72,6 +73,14 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication({ logger: false });
   configureApp(app);
   await app.init();
+  // 테스트가 TRUNCATE 하기 전에 실제 접속한 DB 를 확인한다 (실패하면 이 파일의 테스트는 하나도 돌지 않는다).
+  // 실패 시 앱을 닫지 않으면 DB 풀·크론이 남아 jest 가 끝나지 않는다
+  try {
+    await assertConnectedToTestDatabase(moduleRef.get(DataSource));
+  } catch (e) {
+    await app.close();
+    throw e;
+  }
   // supertest 가 요청마다 listen(0)을 하면 와일드카드(::)로 바인딩되는데, macOS 에서 WebStorm/IntelliJ 가
   // 127.0.0.1 의 같은 포트 번호를 쓰고 있으면 요청이 우리 앱이 아닌 IDE 서버로 간다. 127.0.0.1 에 한 번만 직접 listen 한다.
   await app.listen(0, '127.0.0.1');
