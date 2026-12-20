@@ -5,7 +5,9 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { DataSource, QueryRunner } from 'typeorm';
+import { QueryRunner } from 'typeorm';
+import { Transactional, TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { CreateChurchDto } from '../dto/request/create-church.dto';
 import { UpdateChurchDto } from '../dto/request/update-church.dto';
 import {
@@ -67,7 +69,7 @@ export class ChurchesService {
     @Inject(IMANAGER_DOMAIN_SERVICE)
     private readonly managerDomainService: IManagerDomainService,
 
-    private readonly dataSource: DataSource,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     @Inject(IMOBILE_VERIFICATION_DOMAIN_SERVICE)
     private readonly mobileVerificationDomainService: IMobileVerificationDomainService,
     private readonly messageService: MessageService,
@@ -95,11 +97,8 @@ export class ChurchesService {
     };
   }
 
-  async createChurch(
-    ownerUser: UserModel,
-    dto: CreateChurchDto,
-    qr: QueryRunner,
-  ) {
+  @Transactional()
+  async createChurch(ownerUser: UserModel, dto: CreateChurchDto) {
     if (ownerUser.role !== UserRole.NONE) {
       throw new ConflictException(
         '소속된 교회가 있는 사용자는 교회를 생성할 수 없습니다.',
@@ -107,45 +106,37 @@ export class ChurchesService {
     }
 
     const subscription =
-      await this.subscriptionDomainService.findTrialSubscription(ownerUser, qr);
+      await this.subscriptionDomainService.findTrialSubscription(ownerUser);
 
     const newChurch = await this.churchesDomainService.createChurch(
       dto,
       ownerUser,
       subscription,
-      qr,
     );
 
     // 구독 정보 활성화
     await this.subscriptionDomainService.updateSubscriptionStatus(
       subscription,
       SubscriptionStatus.ACTIVE,
-      qr,
     );
 
     const ownerMember = await this.membersDomainService.createMember(
       newChurch,
       { name: ownerUser.name, mobilePhone: ownerUser.mobilePhone },
-      qr,
     );
 
-    await this.churchesDomainService.incrementMemberCount(newChurch, qr);
+    await this.churchesDomainService.incrementMemberCount(newChurch);
 
     await this.churchUserDomainService.createChurchUser(
       newChurch,
       ownerUser,
       ownerMember,
       ChurchUserRole.OWNER,
-      qr,
     );
 
-    await this.userDomainService.updateUserRole(
-      ownerUser,
-      {
-        role: UserRole.OWNER,
-      },
-      qr,
-    );
+    await this.userDomainService.updateUserRole(ownerUser, {
+      role: UserRole.OWNER,
+    });
 
     return newChurch;
   }
@@ -175,12 +166,9 @@ export class ChurchesService {
     return new PatchChurchResponseDto(church);
   }
 
-  async updateChurchJoinCode(
-    church: ChurchModel,
-    newCode: string,
-    qr?: QueryRunner,
-  ) {
-    await this.churchesDomainService.updateChurchJoinCode(church, newCode, qr);
+  @Transactional()
+  async updateChurchJoinCode(church: ChurchModel, newCode: string) {
+    await this.churchesDomainService.updateChurchJoinCode(church, newCode);
 
     church.joinCode = newCode;
 
@@ -220,11 +208,8 @@ export class ChurchesService {
     return this.churchesDomainService.deleteChurch(church, qr);
   }
 
-  async transferOwner(
-    church: ChurchModel,
-    dto: TransferOwnerDto,
-    qr: QueryRunner,
-  ) {
+  @Transactional()
+  async transferOwner(church: ChurchModel, dto: TransferOwnerDto) {
     if (!church.ownerUserId) {
       throw new ConflictException('교회 소유자 누락');
     }
@@ -232,27 +217,23 @@ export class ChurchesService {
     const oldOwnerUser =
       await this.userDomainService.findUserWithChurchUserById(
         church.ownerUserId,
-        qr,
       );
 
     const oldOwnerChurchUser =
       await this.churchUserDomainService.findChurchUserByUser(
         church,
         oldOwnerUser,
-        qr,
       );
 
     const newOwnerChurchUser =
       await this.churchUserDomainService.findChurchUserById(
         church,
         dto.newOwnerChurchUserId,
-        qr,
       );
 
     const newOwnerUser =
       await this.userDomainService.findUserWithChurchUserById(
         newOwnerChurchUser.userId,
-        qr,
       );
 
     if (oldOwnerChurchUser.userId === newOwnerChurchUser.userId) {
@@ -263,39 +244,27 @@ export class ChurchesService {
       throw new BadRequestException(ChurchException.INVALID_NEW_OWNER);
     }
 
-    await this.churchesDomainService.transferOwner(
-      church,
-      newOwnerChurchUser,
-      qr,
-    );
+    await this.churchesDomainService.transferOwner(church, newOwnerChurchUser);
 
-    await this.userDomainService.updateUserRole(
-      oldOwnerUser,
-      {
-        role: UserRole.MEMBER,
-      },
-      qr,
-    );
+    await this.userDomainService.updateUserRole(oldOwnerUser, {
+      role: UserRole.MEMBER,
+    });
 
-    await this.userDomainService.updateUserRole(
-      newOwnerUser,
-      { role: UserRole.OWNER },
-      qr,
-    );
+    await this.userDomainService.updateUserRole(newOwnerUser, {
+      role: UserRole.OWNER,
+    });
 
     await this.churchUserDomainService.updateChurchUserRole(
       oldOwnerChurchUser,
       ChurchUserRole.MANAGER,
-      qr,
     );
 
     await this.churchUserDomainService.updateChurchUserRole(
       newOwnerChurchUser,
       ChurchUserRole.OWNER,
-      qr,
     );
 
-    return this.churchesDomainService.findChurchById(church.id, qr);
+    return this.churchesDomainService.findChurchById(church.id);
   }
 
   async refreshMemberCount(church: ChurchModel, qr?: QueryRunner) {
@@ -346,46 +315,42 @@ export class ChurchesService {
     owner: ChurchUserModel,
     dto: DeleteChurchVerificationConfirmDto,
   ) {
-    const qr = this.dataSource.createQueryRunner();
-    await qr.connect();
-    await qr.startTransaction();
+    const result = await this.txHost.withTransaction(async () => {
+      try {
+        await this.mobileVerificationDomainService.verifyMobileVerification(
+          owner.user,
+          VerificationType.DELETE_CHURCH,
+          dto.inputCode,
+        );
 
-    try {
-      await this.mobileVerificationDomainService.verifyMobileVerification(
-        owner.user,
-        VerificationType.DELETE_CHURCH,
-        dto.inputCode,
-        qr,
-      );
+        // 모든 가입정보 탈퇴처리
+        const churchUsers =
+          await this.churchUserDomainService.findAllChurchUserId(church);
 
-      // 모든 가입정보 탈퇴처리
-      const churchUsers =
-        await this.churchUserDomainService.findAllChurchUserId(church, qr);
+        const userIds = churchUsers.map((churchUser) => churchUser.userId);
 
-      const userIds = churchUsers.map((churchUser) => churchUser.userId);
+        await this.churchUserDomainService.leaveAllChurchUsers(churchUsers);
+        await this.userDomainService.bulkUpdateUserRole(userIds);
+        const subscription = church.subscription;
 
-      await this.churchUserDomainService.leaveAllChurchUsers(churchUsers, qr);
-      await this.userDomainService.bulkUpdateUserRole(userIds, qr);
-      const subscription = church.subscription;
+        await this.subscriptionDomainService.updateSubscriptionStatus(
+          subscription,
+          SubscriptionStatus.PENDING,
+        );
 
-      await this.subscriptionDomainService.updateSubscriptionStatus(
-        subscription,
-        SubscriptionStatus.PENDING,
-        qr,
-      );
+        await this.churchesDomainService.deleteChurch(church);
 
-      await this.churchesDomainService.deleteChurch(church, qr);
-
-      await qr.commitTransaction();
-      await qr.release();
-    } catch (error) {
-      if (error instanceof ConflictException) {
-        await qr.commitTransaction();
-      } else {
-        await qr.rollbackTransaction();
+        return {};
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          return { conflict: error };
+        }
+        throw error;
       }
-      await qr.release();
-      throw error;
+    });
+
+    if ('conflict' in result) {
+      throw result.conflict;
     }
 
     return new DeleteChurchResponseDto(new Date(), church.id, true);

@@ -80,13 +80,13 @@ export interface IChurchesDomainService {
   updateChurchJoinCode(
     church: ChurchModel,
     newCode: string,
-    qr: QueryRunner | undefined,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   // -------교인 수 업데이트---------
   incrementMemberCount(
     church: ChurchModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   decrementMemberCount(
@@ -104,7 +104,7 @@ export interface IChurchesDomainService {
   transferOwner(
     church: ChurchModel,
     newOwnerChurchUser: ChurchUserModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   incrementManagementCount(

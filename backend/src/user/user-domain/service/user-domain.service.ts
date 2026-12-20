@@ -187,7 +187,7 @@ export class UserDomainService implements IUserDomainService {
 
   bulkUpdateUserRole(
     userIds: number[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const userRepository = this.getUserRepository(qr);
 

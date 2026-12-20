@@ -472,7 +472,7 @@ export class MembersDomainService implements IMembersDomainService {
   async createMember(
     church: ChurchModel,
     dto: CreateMemberDto,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const membersRepository = this.getMembersRepository(qr);
 

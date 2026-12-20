@@ -108,7 +108,7 @@ export interface IMembersDomainService {
   createMember(
     church: ChurchModel,
     dto: CreateMemberDto,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<MemberModel>;
 
   createBulkMembers(

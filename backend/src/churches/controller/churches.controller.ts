@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { ChurchesService } from '../service/churches.service';
 import { CreateChurchDto } from '../dto/request/create-church.dto';
@@ -22,9 +21,6 @@ import {
   ApiPatchChurch,
   ApiPostChurch,
 } from '../const/swagger/church.swagger';
-import { TransactionInterceptor } from '../../common/interceptor/transaction.interceptor';
-import { QueryRunner } from '../../common/decorator/query-runner.decorator';
-import { QueryRunner as QR } from 'typeorm';
 import { UpdateChurchJoinCodeDto } from '../dto/request/update-church-join-code.dto';
 import { TransferOwnerDto } from '../dto/request/transfer-owner.dto';
 import { ChurchManagerGuard } from '../../permission/guard/church-manager.guard';
@@ -59,13 +55,8 @@ export class ChurchesController {
   @ApiPostChurch()
   @Post()
   @UseGuards(AccessTokenGuard, UserGuard)
-  @UseInterceptors(TransactionInterceptor)
-  postChurch(
-    @User() user: UserModel,
-    @Body() dto: CreateChurchDto,
-    @QueryRunner() qr: QR,
-  ) {
-    return this.churchesService.createChurch(user, dto, qr);
+  postChurch(@User() user: UserModel, @Body() dto: CreateChurchDto) {
+    return this.churchesService.createChurch(user, dto);
   }
 
   /*@ApiOperation({
@@ -124,13 +115,11 @@ export class ChurchesController {
   // 교회 삭제
   @ApiDeleteChurch()
   @ChurchWriteGuard()
-  @UseInterceptors(TransactionInterceptor)
   @Delete(':churchId')
   deleteChurch(
     @Param('churchId', ParseIntPipe) churchId: number,
     @RequestChurch() church: ChurchModel,
     @RequestOwner() owner: ChurchUserModel,
-    @QueryRunner() qr: QR,
   ) {
     //return this.churchesService.deleteChurch(church, owner, qr);
     //return this.churchesService.deleteChurchById(church, user, qr);
@@ -153,14 +142,12 @@ export class ChurchesController {
   })
   @Patch(':churchId/join-code')
   @ChurchWriteGuard()
-  @UseInterceptors(TransactionInterceptor)
   patchChurchJoinCode(
     @Param('churchId', ParseIntPipe) churchId: number,
     @RequestChurch() church: ChurchModel,
     @Body() dto: UpdateChurchJoinCodeDto,
-    @QueryRunner() qr: QR,
   ) {
-    return this.churchesService.updateChurchJoinCode(church, dto.joinCode, qr);
+    return this.churchesService.updateChurchJoinCode(church, dto.joinCode);
   }
 
   @ApiOperation({
@@ -168,14 +155,12 @@ export class ChurchesController {
   })
   @Patch(':churchId/owner')
   @ChurchWriteGuard()
-  @UseInterceptors(TransactionInterceptor)
   transferMainAdmin(
     @Param('churchId', ParseIntPipe) churchId: number,
     @RequestChurch() church: ChurchModel,
     @Body() dto: TransferOwnerDto,
-    @QueryRunner() qr: QR,
   ) {
-    return this.churchesService.transferOwner(church, dto, qr);
+    return this.churchesService.transferOwner(church, dto);
   }
 
   @ApiOperation({

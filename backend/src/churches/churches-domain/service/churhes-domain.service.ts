@@ -335,7 +335,7 @@ export class ChurchesDomainService implements IChurchesDomainService {
   async updateChurchJoinCode(
     church: ChurchModel,
     newCode: string,
-    qr: QueryRunner | undefined,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     try {
       const churchRepository = this.getChurchRepository(qr);
@@ -378,7 +378,7 @@ export class ChurchesDomainService implements IChurchesDomainService {
   async transferOwner(
     church: ChurchModel,
     newOwnerChurchUser: ChurchUserModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getChurchRepository(qr);
 
@@ -447,7 +447,7 @@ export class ChurchesDomainService implements IChurchesDomainService {
 
   async incrementMemberCount(
     church: ChurchModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const churchesRepository = this.getChurchRepository(qr);
 

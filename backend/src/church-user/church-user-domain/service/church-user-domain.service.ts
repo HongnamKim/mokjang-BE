@@ -63,7 +63,7 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
     church: ChurchModel,
     user: UserModel,
     member: MemberModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const repository = this.getChurchUserRepository(qr);
 
@@ -83,7 +83,7 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
     user: UserModel,
     member: MemberModel,
     role: ChurchUserRole,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const repository = this.getChurchUserRepository(qr);
 
@@ -392,7 +392,7 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
 
   findAllChurchUserId(
     church: ChurchModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<ChurchUserModel[]> {
     const repository = this.getChurchUserRepository(qr);
 
@@ -410,7 +410,7 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
 
   leaveAllChurchUsers(
     churchUsers: ChurchUserModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getChurchUserRepository(qr);
 

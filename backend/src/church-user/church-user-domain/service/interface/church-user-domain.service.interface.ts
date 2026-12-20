@@ -24,7 +24,7 @@ export interface IChurchUserDomainService {
     user: UserModel,
     member: MemberModel,
     role: ChurchUserRole,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<ChurchUserModel>;
 
   assertCanRequestJoinChurch(
@@ -91,11 +91,11 @@ export interface IChurchUserDomainService {
 
   findAllChurchUserId(
     church: ChurchModel,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<ChurchUserModel[]>;
 
   leaveAllChurchUsers(
     churchUsers: ChurchUserModel[],
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 }
