@@ -6,7 +6,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { TaskModel } from '../../entity/task.entity';
 import {
   Between,
@@ -16,7 +15,6 @@ import {
   Like,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
 } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
 import { TaskException } from '../../const/exception-message/task.exception';
@@ -45,16 +43,19 @@ import { MemberModel } from '../../../members/entity/member.entity';
 import { TaskStatus } from '../../const/task-status.enum';
 import { MyScheduleStatusCountDto } from '../../dto/my-schedule-status-count.dto';
 import { ScheduleStatusOption } from '../../../home/const/schedule-status-option.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class TaskDomainService implements ITaskDomainService {
   constructor(
-    @InjectRepository(TaskModel)
-    private readonly taskRepository: Repository<TaskModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getTaskRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(TaskModel) : this.taskRepository;
+    return qr
+      ? qr.manager.getRepository(TaskModel)
+      : this.txHost.tx.getRepository(TaskModel);
   }
 
   private parseTaskDate(dto: GetTasksDto) {

@@ -4,29 +4,26 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IOrderDomainService } from '../interface/order-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { OrderModel } from '../../entity/order.entity';
-import {
-  QueryRunner,
-  Repository,
-  SelectQueryBuilder,
-  UpdateResult,
-} from 'typeorm';
+import { QueryRunner, SelectQueryBuilder, UpdateResult } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { GetOrdersDto } from '../../dto/request/get-orders.dto';
 import { OrderSortColumn } from '../../const/order-order.enum';
 import { v4 as uuidv4 } from 'uuid';
 import { OrderException } from '../../exception/order.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class OrderDomainService implements IOrderDomainService {
   constructor(
-    @InjectRepository(OrderModel)
-    private readonly repository: Repository<OrderModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(OrderModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(OrderModel)
+      : this.txHost.tx.getRepository(OrderModel);
   }
 
   async findOrderList(user: UserModel, dto: GetOrdersDto) {

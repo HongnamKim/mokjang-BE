@@ -1,5 +1,4 @@
 import { IVisitationReportDomainService } from '../interface/visitation-report-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { VisitationReportModel } from '../../entity/visitation-report.entity';
 import {
   FindOptionsOrder,
@@ -8,7 +7,6 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { VisitationMetaModel } from '../../../../visitation/entity/visitation-meta.entity';
@@ -18,11 +16,14 @@ import {
   ConflictException,
   InternalServerErrorException,
   NotFoundException,
+  Injectable,
 } from '@nestjs/common';
 import { UpdateVisitationReportDto } from '../../dto/update-visitation-report.dto';
 import { ChurchUserModel } from '../../../../church-user/entity/church-user.entity';
 import { MAX_RECEIVER_COUNT } from '../../../base-report/const/report.constraints';
 import { AddConflictExceptionV2 } from '../../../../common/exception/add-conflict.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { RemoveConflictException } from '../../../../common/exception/remove-conflict.exception';
 import { differenceInDays } from 'date-fns';
 import {
@@ -38,18 +39,18 @@ import {
 } from '../../const/visitation-report-find-options.const';
 import { ReportException } from '../../../exception/report.exception';
 
+@Injectable()
 export class VisitationReportDomainService
   implements IVisitationReportDomainService
 {
   constructor(
-    @InjectRepository(VisitationReportModel)
-    private readonly visitationReportRepository: Repository<VisitationReportModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository = (qr?: QueryRunner) =>
     qr
       ? qr.manager.getRepository(VisitationReportModel)
-      : this.visitationReportRepository;
+      : this.txHost.tx.getRepository(VisitationReportModel);
 
   async createVisitationReports(
     visitation: VisitationMetaModel,

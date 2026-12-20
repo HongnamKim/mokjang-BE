@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { TaskReportModel } from '../../entity/task-report.entity';
 import {
   FindOptionsOrder,
@@ -13,7 +12,6 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ITaskReportDomainService } from '../interface/task-report-domain.service.interface';
@@ -37,18 +35,19 @@ import {
   TaskReportsFindOptionsSelect,
 } from '../../const/task-report-find-options.const';
 import { ReportException } from '../../../exception/report.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class TaskReportDomainService implements ITaskReportDomainService {
   constructor(
-    @InjectRepository(TaskReportModel)
-    private readonly taskReportRepository: Repository<TaskReportModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getTaskReportRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(TaskReportModel)
-      : this.taskReportRepository;
+      : this.txHost.tx.getRepository(TaskReportModel);
   }
 
   async createTaskReports(

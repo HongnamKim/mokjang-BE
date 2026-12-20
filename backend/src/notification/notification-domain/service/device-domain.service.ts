@@ -1,20 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { IDeviceDomainService } from '../interface/device-domain.service.interface';
 import { DeviceModel } from '../../entity/device.entity';
-import { InjectRepository } from '@nestjs/typeorm';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { RegisterDeviceDto } from '../../dto/request/register-device.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class DeviceDomainService implements IDeviceDomainService {
   constructor(
-    @InjectRepository(DeviceModel)
-    private readonly repository: Repository<DeviceModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(DeviceModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(DeviceModel)
+      : this.txHost.tx.getRepository(DeviceModel);
   }
 
   saveDeviceToken(user: UserModel, dto: RegisterDeviceDto, qr?: QueryRunner) {

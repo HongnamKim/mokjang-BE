@@ -1,8 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { IReportDomainService } from '../interface/report-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { ReportModel } from '../../base-report/entity/report.entity';
-import { QueryRunner, Repository, SelectQueryBuilder } from 'typeorm';
+import { QueryRunner, SelectQueryBuilder } from 'typeorm';
 import { MemberModel } from '../../../members/entity/member.entity';
 import { TaskReportModel } from '../../task-report/entity/task-report.entity';
 import { ScheduleDto } from '../../../home/dto/schedule.dto';
@@ -13,16 +12,19 @@ import { EducationReportModel } from '../../education-report/entity/education-re
 //import { EducationTermReportModel } from '../../education-report/entity/education-term-report.entity';
 import { GetMyReportsDto } from '../../../home/dto/request/get-my-reports.dto';
 import { EducationReportType } from '../../education-report/const/education-report-type.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class ReportDomainService implements IReportDomainService {
   constructor(
-    @InjectRepository(ReportModel)
-    private readonly reportRepository: Repository<ReportModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(ReportModel) : this.reportRepository;
+    return qr
+      ? qr.manager.getRepository(ReportModel)
+      : this.txHost.tx.getRepository(ReportModel);
   }
 
   async paginateReports(

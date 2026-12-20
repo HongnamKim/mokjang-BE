@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IEducationReportDomainService } from '../interface/education-report-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EducationReportModel } from '../../entity/education-report.entity';
 import {
   FindOptionsOrder,
@@ -15,7 +14,6 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { MemberModel } from '../../../../members/entity/member.entity';
@@ -43,20 +41,21 @@ import { BaseReportFindOptionsSelect } from '../../../base-report/const/base-rep
 import { MAX_RECEIVER_COUNT } from '../../../base-report/const/report.constraints';
 import { ReportException } from '../../../exception/report.exception';
 import { AddConflictExceptionV2 } from '../../../../common/exception/add-conflict.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationReportDomainService
   implements IEducationReportDomainService
 {
   constructor(
-    @InjectRepository(EducationReportModel)
-    private readonly repository: Repository<EducationReportModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationReportModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(EducationReportModel);
   }
 
   async findEducationSessionReports(

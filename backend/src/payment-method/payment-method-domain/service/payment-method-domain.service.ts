@@ -5,22 +5,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IPaymentMethodDomainService } from '../interface/payment-method-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { PaymentMethodModel } from '../../entity/payment-method.entity';
-import { QueryRunner, Repository, UpdateResult } from 'typeorm';
+import { QueryRunner, UpdateResult } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { PaymentMethodException } from '../../exception/payment-method.exception';
 import { RegisterBillKeyResponseDto } from '../../dto/external/register-bill-key-response.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class PaymentMethodDomainService implements IPaymentMethodDomainService {
   constructor(
-    @InjectRepository(PaymentMethodModel)
-    private readonly repository: Repository<PaymentMethodModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(PaymentMethodModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(PaymentMethodModel)
+      : this.txHost.tx.getRepository(PaymentMethodModel);
   }
 
   async findUserPaymentMethod(

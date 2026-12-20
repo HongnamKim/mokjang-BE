@@ -4,13 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IChurchEventDomainService } from '../interface/church-event-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { ChurchEventModel } from '../../entity/church-event.entity';
 import {
   Between,
   FindOptionsRelations,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
@@ -18,18 +16,19 @@ import { CreateChurchEventDto } from '../../dto/request/event/create-church-even
 import { GetChurchEventsDto } from '../../dto/request/event/get-church-events.dto';
 import { ChurchEventException } from '../../exception/church-event.exception';
 import { UpdateChurchEventDto } from '../../dto/request/event/update-church-event.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class ChurchEventDomainService implements IChurchEventDomainService {
   constructor(
-    @InjectRepository(ChurchEventModel)
-    private readonly churchEventRepository: Repository<ChurchEventModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(ChurchEventModel)
-      : this.churchEventRepository;
+      : this.txHost.tx.getRepository(ChurchEventModel);
   }
 
   async createChurchEvent(

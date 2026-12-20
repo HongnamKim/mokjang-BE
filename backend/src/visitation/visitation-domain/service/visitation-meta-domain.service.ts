@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IVisitationMetaDomainService } from '../interface/visitation-meta-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { VisitationMetaModel } from '../../entity/visitation-meta.entity';
 import {
   Between,
@@ -17,7 +16,6 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
@@ -39,20 +37,21 @@ import { ManagerException } from '../../../manager/exception/manager.exception';
 import { VisitationStatus } from '../../const/visitation-status.enum';
 import { MyScheduleStatusCountDto } from '../../../task/dto/my-schedule-status-count.dto';
 import { ScheduleStatusOption } from '../../../home/const/schedule-status-option.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class VisitationMetaDomainService
   implements IVisitationMetaDomainService
 {
   constructor(
-    @InjectRepository(VisitationMetaModel)
-    private readonly visitationMetaRepository: Repository<VisitationMetaModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getVisitationMetaRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(VisitationMetaModel)
-      : this.visitationMetaRepository;
+      : this.txHost.tx.getRepository(VisitationMetaModel);
   }
 
   private parseVisitationDate(dto: GetVisitationDto) {

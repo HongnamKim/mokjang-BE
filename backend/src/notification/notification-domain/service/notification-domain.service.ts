@@ -1,12 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { INotificationDomainService } from '../interface/notification-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { NotificationModel } from '../../entity/notification.entity';
 import {
   FindOptionsRelations,
   LessThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ChurchUserModel } from '../../../church-user/entity/church-user.entity';
@@ -18,16 +16,19 @@ import {
   NotificationField,
   NotificationFields,
 } from '../../notification-event.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class NotificationDomainService implements INotificationDomainService {
   constructor(
-    @InjectRepository(NotificationModel)
-    private readonly repository: Repository<NotificationModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(NotificationModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(NotificationModel)
+      : this.txHost.tx.getRepository(NotificationModel);
   }
 
   async findNotificationList(

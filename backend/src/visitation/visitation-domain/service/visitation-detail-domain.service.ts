@@ -4,14 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IVisitationDetailDomainService } from '../interface/visitation-detail-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { VisitationDetailModel } from '../../entity/visitation-detail.entity';
-import {
-  FindOptionsRelations,
-  QueryRunner,
-  Repository,
-  UpdateResult,
-} from 'typeorm';
+import { FindOptionsRelations, QueryRunner, UpdateResult } from 'typeorm';
 import { VisitationMetaModel } from '../../entity/visitation-meta.entity';
 import { MemberModel } from '../../../members/entity/member.entity';
 import {
@@ -21,20 +15,21 @@ import {
 import { VisitationDetailException } from '../../const/exception/visitation.exception';
 import { UpdateVisitationDetailDto } from '../../dto/internal/detail/update-visitation-detail.dto';
 import { VisitationDetailDto } from '../../dto/internal/visittion-detail.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class VisitationDetailDomainService
   implements IVisitationDetailDomainService
 {
   constructor(
-    @InjectRepository(VisitationDetailModel)
-    private readonly repository: Repository<VisitationDetailModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(VisitationDetailModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(VisitationDetailModel);
   }
 
   async createAddedMemberDetails(
