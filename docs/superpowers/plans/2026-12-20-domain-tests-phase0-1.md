@@ -16,6 +16,7 @@
 - 테스트 DB: `postgresql://test:test@localhost:5433/mokjang_test`. 접속 URL의 호스트가 `localhost`/`127.0.0.1`이 아니거나 DB 이름에 `test`가 없으면 테스트 시작 전에 중단한다.
 - `backend/.env.test`는 `backend/.env`의 **모든 키**를 정의한다. `NODE_ENV=development`, `TZ=UTC`. 문자·OAuth 키는 더미 값. git 추적 제외(루트 `.gitignore`의 `.env.test` 규칙).
 - `src/` 변경 허용 범위: `src/main.ts`(→ `configureApp` 추출), 새 파일 `src/app.setup.ts`, `src/common/interceptor/transaction.interceptor.ts`(커밋 순서 수정). 그 외 `src/`는 고치지 않는다. 버그로 보이면 현재 동작대로 단언하고 주석에 `[확인 필요] 이유`를 쓴다.
+- DB 오류(`QueryFailedError`)는 모든 환경에서 `TypeOrmExceptionFilter`가 HTTP 400 + 본문 `{ message: '데이터베이스 에러', error: 'Internal Server Error', statusCode: 500 }`으로 바꾼다(docs/operations.md 데이터 정합성 12번). 그 밖의 예외는 Nest 기본 처리.
 - 테스트는 **현재 코드의 동작**을 단언한다. 아래 각 Task의 기대값은 사전 조사 결과다. 실제 실행 결과가 다르면 코드를 다시 읽고 **현재 동작에 맞춘다**(테스트 쪽을 고친다). 의도와 달라 보이면 `[확인 필요]`를 단다.
 - 주석 규칙(스펙 6.1): 한국어. 파일 맨 위(범위·분담), `describe` 위(엔드포인트, `[접근 정책]`, `[입력 검증]`, `[비즈니스 정책]`, `[근거]` 파일 경로), `it` 위(`검증`/`준비`/`기대` 3항목). 정책 내용은 코드에서 확인한 것만 쓴다.
 - 상태 코드만 단언 금지: 응답 본문 주요 필드 + DB 저장값(+ 부수 효과)을 함께 단언한다.
@@ -253,7 +254,7 @@ git commit -m "test: 로컬 테스트 DB와 테스트 환경 변수 로드·안�
 - Test: `test/e2e/support/harness.e2e-spec.ts`
 
 **Interfaces:**
-- Produces (`src/app.setup.ts`): `configureApp(app: INestApplication): void` — `main.ts`에 있던 `cookieParser.default()` 등록과 `useGlobalPipes(new ValidationPipe({ transform: true, transformOptions: { enableImplicitConversion: true }, whitelist: true, forbidNonWhitelisted: true }), new XssSanitizerPipe())`를 옮긴다. `main.ts`는 `NestFactory.create` 직후 `configureApp(app)`을 부르고 helmet·CORS·Swagger·주석 처리된 필터는 원래 자리에 둔다. 등록 순서는 기존과 같게(쿠키 파서 → helmet → CORS → 파이프) 유지되도록 `configureApp` 호출 위치를 정한다.
+- Produces (`src/app.setup.ts`): `configureApp(app: INestApplication): void` — `main.ts`에 있던 환경 무관 전역 설정을 옮긴다: `cookieParser.default()`, `bodyParser.json({ limit: '20mb' })`, `bodyParser.urlencoded({ limit: '20mb', extended: true })`, `useGlobalPipes(new ValidationPipe({ transform: true, transformOptions: { enableImplicitConversion: true }, whitelist: true, forbidNonWhitelisted: true }), new XssSanitizerPipe())`, `useGlobalFilters(new TypeOrmExceptionFilter())`. `main.ts`는 `NestFactory.create` 직후 `configureApp(app)`을 부르고, `NODE_ENV`에 따라 달라지는 helmet·CORS·Swagger는 `main.ts`에 남긴다.
 - Produces (`test/support/fake-sms.ts`): `class FakeSmsClient { sent: Array<Parameters<SolapiMessageService['send']>[0]>; send(arg): Promise<unknown>; failNext(error?: Error): void; reset(): void }` — `failNext` 후 다음 `send` 1회가 예외를 던진다.
 - Produces (`test/support/app.ts`):
   - `interface TestContext { app: INestApplication; moduleRef: TestingModule; dataSource: DataSource; jwt: JwtService; sms: FakeSmsClient; cache: Cache }`
@@ -314,7 +315,7 @@ it('문자 가짜 클라이언트가 실제 Solapi 대신 주입된다', () => {
 
 - [ ] **Step 4: 통과 확인** — Run: `npm run test:e2e -- harness` / Expected: 9 passed
 
-- [ ] **Step 5: 개발 서버 회귀 확인** — Run: `npm run start:dev` 후 `curl -s -o /dev/null -w "%{http_code}" localhost:3000/users` / Expected: `401`, `curl -s -X POST localhost:3000/auth/mobile-login -H 'content-type: application/json' -d '{"extra":1}'` → 400. 확인 후 서버 종료.
+- [ ] **Step 5: 개발 서버 회귀 확인** — Run: `npm run start:dev` 후 `curl -s -o /dev/null -w "%{http_code}" localhost:3000/users` / Expected: `401`, `curl -s -X POST localhost:3000/auth/mobile-login -H 'content-type: application/json' -d '{"extra":1}'` → 400, `curl -s localhost:3000/churches/99999999999/request` → HTTP 400 + 본문 `statusCode: 500`(필터 적용), `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api` → 200. 확인 후 서버 종료.
 
 - [ ] **Step 6: Commit**
 
@@ -669,7 +670,7 @@ OAuth 로그인 시작 (실제 가드)
 `GET /churches/:churchId`
 - 관리자 → 200, 교회 필드 + `subscription: { status, currentPeriodStart, currentPeriodEnd, nextBillingDate, isFreeTrial, trialEndsAt }`. 응답에 `dailyRequestAttempts`·`lastRequestDate` 포함 여부를 현재 동작대로 단언. `[확인 필요] @Exclude 필드 노출`
 - 구독 만료(status expired)여도 200
-- 숫자가 아닌 churchId(`/churches/abc`) → 현재 상태 코드 단언(조사상 500). `[확인 필요] 400이어야 함`
+- 숫자가 아닌 churchId(`/churches/abc`) → 현재 상태 코드 단언(`NaN` 조회가 `QueryFailedError`면 필터로 HTTP 400 + 본문 `{ message: '데이터베이스 에러', statusCode: 500 }`). `[확인 필요] 가드가 ParseIntPipe보다 먼저 NaN으로 조회`
 
 `GET /churches/:churchId/subscription`
 - 소유자 → 200 `{ data: { id, status, currentPlan, … }, timestamp }`
@@ -690,8 +691,8 @@ OAuth 로그인 시작 (실제 가드)
 - 같은 교회의 다른 관리자 1명 존재 → `church.updated` 이벤트로 그 관리자에게 Notification 1건(`eventually`), 요청자 본인에게는 없음
 - `memberCount` 필드 → 400 `'property memberCount should not exist'`
 - name 51자 → 400
-- `{ name: null }` → 현재 상태 코드 단언(조사상 500). `[확인 필요]`
-- `{}` → 현재 상태 코드 단언(조사상 500). `[확인 필요]`
+- `{ name: null }` → 현재 상태 코드 단언(NOT NULL 위반 `QueryFailedError` → 필터로 HTTP 400 예상). `[확인 필요] null이 검증을 통과`
+- `{}` → 현재 상태 코드 단언(`UpdateValuesMissingError`는 필터 대상이 아니라 500 예상). `[확인 필요]`
 
 `PATCH /churches/:churchId/join-code` (body `{ joinCode }`)
 - `'abc123'` → 200, DB joinCode `'ABC123'`, 응답 `data.joinCode` `'ABC123'`

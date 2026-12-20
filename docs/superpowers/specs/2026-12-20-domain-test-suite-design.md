@@ -26,7 +26,7 @@
 - 외부 연동의 실제 호출 검증(문자 발송, OAuth 공급자 왕복). 가짜 객체로 대체한다.
 - CI 구축. 이번 범위는 로컬 실행까지다.
 - 커버리지 % 기준선(게이트) 설정. **(내 결정)** 숫자는 보고용이고, 완료 기준은 6.3의 케이스 체크리스트다.
-- main 브랜치에서의 실행 보장(10절 위험 참고).
+- `NODE_ENV=production` 분기(CORS 제한, Swagger 숨김 경로, 쿠키 domain) 검증. 테스트는 `development`로 돈다.
 
 **반목표** (기술적으로 돌아가도 이렇게 되면 실패)
 - 내부 구현을 조금 바꿨을 뿐인데 테스트가 대량으로 깨지는 것 → 리팩터링을 막는 짐이 된다.
@@ -106,9 +106,9 @@ jest의 setup 단계에서 `dotenv`로 `backend/.env.test`를 `process.env`에 �
 
 ### 5.6 테스트용 앱 부팅과 `main.ts` 정리 **(내 결정)**
 
-- `main.ts`에서 **핸들러 동작에 영향을 주는 전역 설정**(`cookie-parser`, 전역 파이프)을 `configureApp(app)` 같은 함수 하나로 추출하고, `main.ts`와 테스트 부팅 헬퍼가 같은 함수를 호출한다. 운영 동작은 그대로다.
+- `main.ts`에서 **핸들러 동작에 영향을 주고 환경과 무관한 전역 설정**(`cookie-parser`, body-parser 20MB 제한, 전역 파이프, `TypeOrmExceptionFilter`)을 `configureApp(app)` 같은 함수 하나로 추출하고, `main.ts`와 테스트 부팅 헬퍼가 같은 함수를 호출한다. 운영 동작은 그대로다.
   - 이유: 테스트에 설정을 복사해 두면 `main.ts`가 바뀔 때 테스트가 조용히 다른 앱을 검증하게 된다. 반목표("실제와 다른 검증")를 막기 위한 최소 변경이다.
-  - helmet, CORS, Swagger는 핸들러 동작과 무관하고 브랜치마다 다르므로 `main.ts`에 그대로 둔다. dev에서 주석 처리된 `TypeOrmExceptionFilter`도 현재 위치·상태 그대로 둔다.
+  - helmet, CORS, Swagger는 핸들러 동작과 무관하고 `NODE_ENV`에 따라 달라지므로 `main.ts`에 그대로 둔다. `TypeOrmExceptionFilter`는 2026-12-20 `dev-env` 작업으로 모든 환경에 적용되므로(`QueryFailedError` → HTTP 400, 본문 `statusCode: 500`) `configureApp`에 포함한다.
 - 부팅 헬퍼는 테스트 파일마다 한 번 `AppModule`로 앱을 띄우고(`beforeAll`), 끝나면 닫는다(`afterAll`).
 
 ### 5.7 테스트를 흔드는 요소 제어 **(내 결정)**
@@ -256,7 +256,7 @@ test/sign-in 테스트의 엔드포인트 주석에는 "개발용 엔드포인�
 
 ## 10. 알려진 위험
 
-- **dev와 main의 설정 차이**: main은 `TypeOrmExceptionFilter` 활성, 쿠키 옵션·CORS·`synchronize`가 다르다. 테스트는 dev 동작 기준이므로 main에서 돌리면 일부 에러 응답 테스트가 다를 수 있다. main 머지 시 `main.ts`(5.6 추출)도 충돌 해결이 한 번 필요하다.
+- **dev와 main의 설정 차이(해소됨)**: 2026-12-20 `dev-env` 브랜치에서 main 핫픽스를 dev로 역반영하고, 환경별 설정(`synchronize`, CORS, Swagger 경로)을 `NODE_ENV` 분기로 바꿨다. `TypeOrmExceptionFilter`는 모든 환경에 적용. dev→main 머지 후 별도 수정 없이 배포 가능하다. `dev-test`는 이 변경을 머지한 상태에서 출발한다.
 - **실행 시간**: API 테스트가 늘수록 전체 실행이 분 단위가 된다. 평소에는 도메인 경로 필터로 일부만 실행한다.
 - **가짜 객체 어긋남**: 문자·OAuth 가짜 객체는 실제 연동 변경을 잡지 못한다.
 - **캐시 보안 문제(수정 보류)**: 관리자 캐시 키 `manager-${userId}`에 교회 ID가 없어 5분 안에 다른 교회 데이터에 접근할 수 있고, `church-${id}` 캐시는 지워지지 않으며 캐시 히트 시 구독 만료 검사가 무력화된다. 2026-12-20 사용자 결정으로 기록만 하고 넘어간다(`docs/operations.md` 5절 보안 4번, 데이터 정합성 13번). 테스트는 각 테스트 전에 캐시를 비우므로 이 문제에 걸리지 않는다. 이 동작을 고정하는 테스트는 쓰지 않는다(고칠 때 테스트를 추가).
