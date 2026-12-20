@@ -5,7 +5,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { GroupHistoryModel } from '../../entity/group-history.entity';
 import {
   DeleteResult,
@@ -13,7 +12,6 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { MemberModel } from '../../../../members/entity/member.entity';
@@ -25,18 +23,19 @@ import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { TIME_ZONE } from '../../../../common/const/time-zone.const';
 import { ChurchModel } from '../../../../churches/entity/church.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class GroupHistoryDomainService implements IGroupHistoryDomainService {
   constructor(
-    @InjectRepository(GroupHistoryModel)
-    private readonly groupHistoryRepository: Repository<GroupHistoryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getGroupHistoryRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(GroupHistoryModel)
-      : this.groupHistoryRepository;
+      : this.txHost.tx.getRepository(GroupHistoryModel);
   }
 
   async paginateGroupHistory(

@@ -1,4 +1,3 @@
-import { InjectRepository } from '@nestjs/typeorm';
 import { OfficerHistoryModel } from '../../entity/officer-history.entity';
 import {
   DeleteResult,
@@ -7,7 +6,6 @@ import {
   IsNull,
   MoreThan,
   QueryRunner,
-  Repository,
 } from 'typeorm';
 import {
   BadRequestException,
@@ -25,20 +23,21 @@ import { getEndOfToday, HistoryUpdateDate } from '../../../history-date.utils';
 import { TIME_ZONE } from '../../../../common/const/time-zone.const';
 import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class OfficerHistoryDomainService
   implements IOfficerHistoryDomainService
 {
   constructor(
-    @InjectRepository(OfficerHistoryModel)
-    private readonly officerHistoryRepository: Repository<OfficerHistoryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getOfficerHistoryRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(OfficerHistoryModel)
-      : this.officerHistoryRepository;
+      : this.txHost.tx.getRepository(OfficerHistoryModel);
   }
 
   async paginateOfficerHistory(

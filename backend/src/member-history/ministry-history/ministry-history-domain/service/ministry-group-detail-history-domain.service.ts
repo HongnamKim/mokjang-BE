@@ -5,14 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IMinistryGroupDetailHistoryDomainService } from '../interface/ministry-group-detail-history-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MinistryGroupDetailHistoryModel } from '../../entity/ministry-group-detail-history.entity';
 import {
   FindOptionsRelations,
   IsNull,
   MoreThan,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { MinistryGroupHistoryModel } from '../../entity/ministry-group-history.entity';
@@ -30,36 +28,33 @@ import { GetMinistryGroupDetailHistoriesDto } from '../../dto/request/detail/get
 import { MinistryGroupDetailHistoryDto } from '../../dto/response/ministry-group-detail-history.dto';
 import { HistoryUpdateDate } from '../../../history-date.utils';
 import { MinistryGroupDetailHistoryException } from '../../exception/ministry-group-detail-history.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MinistryGroupDetailHistoryDomainService
   implements IMinistryGroupDetailHistoryDomainService
 {
   constructor(
-    @InjectRepository(MinistryGroupDetailHistoryModel)
-    private readonly repository: Repository<MinistryGroupDetailHistoryModel>,
-    @InjectRepository(MinistryGroupRoleHistoryModel)
-    private readonly roleRepository: Repository<MinistryGroupRoleHistoryModel>,
-    @InjectRepository(MinistryHistoryModel)
-    private readonly ministryHistoryRepository: Repository<MinistryHistoryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryGroupDetailHistoryModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(MinistryGroupDetailHistoryModel);
   }
 
   private getRoleRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryGroupRoleHistoryModel)
-      : this.roleRepository;
+      : this.txHost.tx.getRepository(MinistryGroupRoleHistoryModel);
   }
 
   private getMinistryHistoryRepository(qr: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryHistoryModel)
-      : this.ministryHistoryRepository;
+      : this.txHost.tx.getRepository(MinistryHistoryModel);
   }
 
   async paginateDetailHistories(

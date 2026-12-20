@@ -5,14 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IMinistryGroupHistoryDomainService } from '../interface/ministry-group-history-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MinistryGroupHistoryModel } from '../../entity/ministry-group-history.entity';
 import {
   FindOptionsRelations,
   In,
   IsNull,
   QueryRunner,
-  Repository,
   SelectQueryBuilder,
 } from 'typeorm';
 import { MinistryGroupModel } from '../../../../management/ministries/entity/ministry-group.entity';
@@ -25,20 +23,21 @@ import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { GetMinistryGroupHistoryListDto } from '../../dto/request/group/get-ministry-group-history-list.dto';
 import { DomainCursorPaginationResultDto } from '../../../../common/dto/domain-cursor-pagination-result.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MinistryGroupHistoryDomainService
   implements IMinistryGroupHistoryDomainService
 {
   constructor(
-    @InjectRepository(MinistryGroupHistoryModel)
-    private readonly ministryGroupHistoryRepository: Repository<MinistryGroupHistoryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryGroupHistoryModel)
-      : this.ministryGroupHistoryRepository;
+      : this.txHost.tx.getRepository(MinistryGroupHistoryModel);
   }
 
   paginateMinistryGroupHistories(

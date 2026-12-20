@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IMinistriesDomainService } from '../interface/ministries-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
   MinistryModel,
   MinistryModelColumns,
@@ -17,7 +16,6 @@ import {
   In,
   IsNull,
   QueryRunner,
-  Repository,
 } from 'typeorm';
 import { ChurchModel } from '../../../../churches/entity/church.entity';
 import { GetMinistryDto } from '../../dto/ministry/request/get-ministry.dto';
@@ -27,18 +25,19 @@ import { MinistryGroupModel } from '../../entity/ministry-group.entity';
 import { UpdateMinistryDto } from '../../dto/ministry/request/update-ministry.dto';
 import { OfficersException } from '../../../officers/exception/officers.exception';
 import { MemberModel } from '../../../../members/entity/member.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MinistriesDomainService implements IMinistriesDomainService {
   constructor(
-    @InjectRepository(MinistryModel)
-    private readonly ministriesRepository: Repository<MinistryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getMinistriesRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryModel)
-      : this.ministriesRepository;
+      : this.txHost.tx.getRepository(MinistryModel);
   }
 
   private async isExistMinistry(

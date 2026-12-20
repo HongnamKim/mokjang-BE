@@ -31,6 +31,8 @@ import { MinistryGroupOrderEnum } from '../../const/ministry-group-order.enum';
 import { UpdateMinistryGroupStructureDto } from '../../dto/ministry-group/request/update-ministry-group-structure.dto';
 import { MemberModel } from '../../../../members/entity/member.entity';
 import { MAX_MINISTRY_GROUP_DEPTH } from '../../../management.constraints';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MinistryGroupsDomainService
@@ -39,12 +41,13 @@ export class MinistryGroupsDomainService
   constructor(
     @InjectRepository(MinistryGroupModel)
     private readonly ministryGroupsRepository: Repository<MinistryGroupModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getMinistryGroupsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MinistryGroupModel)
-      : this.ministryGroupsRepository;
+      : this.txHost.tx.getRepository(MinistryGroupModel);
   }
 
   private async isExistMinistryGroup(

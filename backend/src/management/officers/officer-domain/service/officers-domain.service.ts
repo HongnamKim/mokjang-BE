@@ -24,18 +24,21 @@ import { CreateOfficerDto } from '../../dto/request/create-officer.dto';
 import { UpdateOfficerNameDto } from '../../dto/request/update-officer-name.dto';
 import { GetOfficersDto } from '../../dto/request/get-officers.dto';
 import { OfficerOrderEnum } from '../../const/officer-order.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class OfficersDomainService implements IOfficersDomainService {
   constructor(
     @InjectRepository(OfficerModel)
     private readonly officersRepository: Repository<OfficerModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getOfficersRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(OfficerModel)
-      : this.officersRepository;
+      : this.txHost.tx.getRepository(OfficerModel);
   }
 
   countAllOfficers(church: ChurchModel, qr: QueryRunner): Promise<number> {

@@ -5,16 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IGroupDetailHistoryDomainService } from '../interface/group-detail-history-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { GroupDetailHistoryModel } from '../../entity/group-detail-history.entity';
-import {
-  In,
-  IsNull,
-  MoreThan,
-  QueryRunner,
-  Repository,
-  UpdateResult,
-} from 'typeorm';
+import { In, IsNull, MoreThan, QueryRunner, UpdateResult } from 'typeorm';
 import { MemberModel } from '../../../../members/entity/member.entity';
 import { GroupHistoryModel } from '../../entity/group-history.entity';
 import { GroupHistoryException } from '../../exception/group-history.exception';
@@ -25,20 +17,21 @@ import { HistoryUpdateDate } from '../../../history-date.utils';
 import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { TIME_ZONE } from '../../../../common/const/time-zone.const';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class GroupDetailHistoryDomainService
   implements IGroupDetailHistoryDomainService
 {
   constructor(
-    @InjectRepository(GroupDetailHistoryModel)
-    private readonly repository: Repository<GroupDetailHistoryModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(GroupDetailHistoryModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(GroupDetailHistoryModel);
   }
 
   paginateDetailHistories(

@@ -22,12 +22,10 @@ import {
   MoreThan,
   MoreThanOrEqual,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { GroupModel } from '../../entity/group.entity';
 import { UpdateGroupNameDto } from '../../dto/request/update-group-name.dto';
-import { InjectRepository } from '@nestjs/typeorm';
 import { GroupException } from '../../const/exception/group.exception';
 import { GetGroupDto } from '../../dto/request/get-group.dto';
 import { GroupOrderEnum } from '../../const/group-order.enum';
@@ -40,18 +38,21 @@ import {
   MemberSummarizedRelation,
 } from '../../../../members/const/member-find-options.const';
 import { MAX_GROUP_DEPTH } from '../../../management.constraints';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class GroupsDomainService implements IGroupsDomainService {
   constructor(
-    @InjectRepository(GroupModel)
-    private readonly groupsRepository: Repository<GroupModel>,
     @Inject(CACHE_MANAGER)
     private readonly cache: Cache,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getGroupsRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(GroupModel) : this.groupsRepository;
+    return qr
+      ? qr.manager.getRepository(GroupModel)
+      : this.txHost.tx.getRepository(GroupModel);
   }
 
   private async isExistGroup(

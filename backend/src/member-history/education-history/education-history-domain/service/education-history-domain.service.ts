@@ -1,24 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { IEducationHistoryDomainService } from '../interface/education-history-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, QueryRunner, Repository } from 'typeorm';
+import { FindOptionsWhere, QueryRunner } from 'typeorm';
 import { MemberModel } from '../../../../members/entity/member.entity';
 import { GetEducationHistoryDto } from '../../dto/get-education-history.dto';
 import { EducationEnrollmentModel } from '../../../../educations/education-enrollment/entity/education-enrollment.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationHistoryDomainService
   implements IEducationHistoryDomainService
 {
   constructor(
-    @InjectRepository(EducationEnrollmentModel)
-    private readonly educationEnrollmentsRepository: Repository<EducationEnrollmentModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getEducationEnrollmentsRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(EducationEnrollmentModel)
-      : this.educationEnrollmentsRepository;
+      : this.txHost.tx.getRepository(EducationEnrollmentModel);
   }
 
   async paginateEducationHistory(
