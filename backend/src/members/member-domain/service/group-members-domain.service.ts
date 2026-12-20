@@ -4,14 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IGroupMembersDomainService } from '../interface/group-members.domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MemberModel } from '../../entity/member.entity';
 import {
   FindOptionsRelations,
   In,
   IsNull,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
@@ -29,16 +27,19 @@ import { MemberException } from '../../exception/member.exception';
 import { GroupRole } from '../../../management/groups/const/group-role.enum';
 import { GetUnassignedMembersDto } from '../../../management/ministries/dto/ministry-group/request/member/get-unassigned-members.dto';
 import { GroupMemberDto } from '../../dto/group-member.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class GroupMembersDomainService implements IGroupMembersDomainService {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly repository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   findUnassignedMembers(

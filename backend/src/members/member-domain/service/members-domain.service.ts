@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MemberModel } from '../../entity/member.entity';
 import {
   Between,
@@ -18,7 +17,6 @@ import {
   IsNull,
   Not,
   QueryRunner,
-  Repository,
   SelectQueryBuilder,
   UpdateResult,
   WhereExpressionBuilder,
@@ -55,16 +53,19 @@ import {
 import { GetSimpleMemberListDto } from '../../dto/list/get-simple-member-list.dto';
 import { GetMemberDto } from '../../dto/request/get-member.dto';
 import { WorshipGroupIdsVo } from '../../../worship/vo/worship-group-ids.vo';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MembersDomainService implements IMembersDomainService {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly membersRepository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getMembersRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.membersRepository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   async migrationBirthdayMMDD(church: ChurchModel) {

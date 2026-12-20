@@ -1,7 +1,6 @@
 import { IRequestInfoDomainService } from '../interface/request-info-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { RequestInfoModel } from '../../entity/request-info.entity';
-import { FindOptionsRelations, QueryRunner, Repository } from 'typeorm';
+import { FindOptionsRelations, QueryRunner } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
 import { GetRequestInfoDto } from '../../dto/get-request-info.dto';
 import { CreateRequestInfoDto } from '../../dto/create-request-info.dto';
@@ -12,19 +11,22 @@ import { RequestInfoException } from '../../const/exception/request-info.excepti
 import {
   InternalServerErrorException,
   NotFoundException,
+  Injectable,
 } from '@nestjs/common';
 import { MemberModel } from '../../../members/entity/member.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+@Injectable()
 export class RequestInfoDomainService implements IRequestInfoDomainService {
   constructor(
-    @InjectRepository(RequestInfoModel)
-    private readonly requestInfoRepository: Repository<RequestInfoModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRequestInfoRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(RequestInfoModel)
-      : this.requestInfoRepository;
+      : this.txHost.tx.getRepository(RequestInfoModel);
   }
 
   async findAllRequestInfos(

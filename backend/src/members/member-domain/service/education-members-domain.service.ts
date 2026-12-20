@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { IEducationMembersDomainService } from '../interface/education-members-domain.service.interface';
 import { EducationTermModel } from '../../../educations/education-term/entity/education-term.entity';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { MemberModel } from '../../entity/member.entity';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
   MemberSummarizedGroupSelectQB,
   MemberSummarizedOfficerSelectQB,
@@ -11,18 +10,21 @@ import {
 } from '../../const/member-find-options.const';
 import { ChurchModel } from '../../../churches/entity/church.entity';
 import { GetNotEnrolledMembersDto } from '../../../educations/education-enrollment/dto/request/get-not-enrolled-members.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class EducationMembersDomainService
   implements IEducationMembersDomainService
 {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly repository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   findNotEnrolledMembers(

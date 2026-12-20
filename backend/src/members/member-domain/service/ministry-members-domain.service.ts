@@ -3,9 +3,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MemberModel } from '../../entity/member.entity';
-import { In, QueryRunner, Repository, UpdateResult } from 'typeorm';
+import { In, QueryRunner, UpdateResult } from 'typeorm';
 import { MinistryGroupModel } from '../../../management/ministries/entity/ministry-group.entity';
 import { MemberException } from '../../exception/member.exception';
 import { IMinistryMembersDomainService } from '../interface/ministry-members-domain.service.interface';
@@ -21,18 +20,21 @@ import {
   MemberSummarizedSelectQB,
 } from '../../const/member-find-options.const';
 import { MinistryMemberDto } from '../../dto/ministry-member.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class MinistryMembersDomainService
   implements IMinistryMembersDomainService
 {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly membersRepository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.membersRepository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   searchMembersForMinistryGroup(

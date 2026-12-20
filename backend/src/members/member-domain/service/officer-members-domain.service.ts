@@ -4,15 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IOfficerMembersDomainService } from '../interface/officer-members-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MemberModel } from '../../entity/member.entity';
-import {
-  FindOptionsRelations,
-  In,
-  IsNull,
-  QueryRunner,
-  Repository,
-} from 'typeorm';
+import { FindOptionsRelations, In, IsNull, QueryRunner } from 'typeorm';
 import { ChurchModel } from '../../../churches/entity/church.entity';
 import { GetUnassignedMembersDto } from '../../../management/ministries/dto/ministry-group/request/member/get-unassigned-members.dto';
 import {
@@ -26,18 +19,21 @@ import { OfficerModel } from '../../../management/officers/entity/officer.entity
 import { GetOfficerMembersDto } from '../../../management/officers/dto/request/members/get-officer-members.dto';
 import { MemberException } from '../../exception/member.exception';
 import { OfficerMemberDto } from '../../dto/officer-member.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class OfficerMembersDomainService
   implements IOfficerMembersDomainService
 {
   constructor(
-    @InjectRepository(MemberModel)
-    private readonly repository: Repository<MemberModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(MemberModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(MemberModel)
+      : this.txHost.tx.getRepository(MemberModel);
   }
 
   findUnassignedMembers(

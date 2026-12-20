@@ -1,11 +1,9 @@
 import { IFamilyRelationDomainService } from './interface/family-relation-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { FamilyRelationModel } from '../../entity/family-relation.entity';
 import {
   FindOptionsRelations,
   IsNull,
   QueryRunner,
-  Repository,
   SelectQueryBuilder,
 } from 'typeorm';
 import {
@@ -25,20 +23,21 @@ import { FamilyRelationConst } from '../const/family-relation.const';
 import { FamilyRelation } from '../const/family-relation.interface';
 import { GetFamilyRelationListDto } from '../../dto/get-family-relation-list.dto';
 import { MemberSummarizedSelect } from '../../../members/const/member-find-options.const';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class FamilyRelationDomainService
   implements IFamilyRelationDomainService
 {
   constructor(
-    @InjectRepository(FamilyRelationModel)
-    private readonly familyRepository: Repository<FamilyRelationModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getFamilyRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(FamilyRelationModel)
-      : this.familyRepository;
+      : this.txHost.tx.getRepository(FamilyRelationModel);
   }
 
   async findFamilyRelations(
