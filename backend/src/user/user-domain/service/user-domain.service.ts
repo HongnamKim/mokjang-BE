@@ -4,15 +4,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { UserModel } from '../../entity/user.entity';
-import {
-  FindOptionsRelations,
-  In,
-  QueryRunner,
-  Repository,
-  UpdateResult,
-} from 'typeorm';
+import { FindOptionsRelations, In, QueryRunner, UpdateResult } from 'typeorm';
 import { CreateUserDto } from '../../dto/create-user.dto';
 import { IUserDomainService } from '../interface/user-domain.service.interface';
 import { ChurchModel } from '../../../churches/entity/church.entity';
@@ -26,16 +19,19 @@ import {
   MemberSummarizedSelectQB,
 } from '../../../members/const/member-find-options.const';
 import { UpdateUserInfoDto } from '../../dto/request/update-user-info.dto';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class UserDomainService implements IUserDomainService {
   constructor(
-    @InjectRepository(UserModel)
-    private readonly userRepository: Repository<UserModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getUserRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(UserModel) : this.userRepository;
+    return qr
+      ? qr.manager.getRepository(UserModel)
+      : this.txHost.tx.getRepository(UserModel);
   }
 
   async findUserWithChurchUserById(id: number, qr?: QueryRunner) {

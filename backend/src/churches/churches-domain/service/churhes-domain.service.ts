@@ -18,7 +18,6 @@ import {
 } from 'typeorm';
 import { ChurchModel, ManagementCountType } from '../../entity/church.entity';
 import { UpdateChurchDto } from '../../dto/request/update-church.dto';
-import { InjectRepository } from '@nestjs/typeorm';
 import { RequestLimitValidationType } from '../../../request-info/types/request-limit-validation-result';
 import { ChurchException } from '../../const/exception/church.exception';
 import { UserModel } from '../../../user/entity/user.entity';
@@ -26,16 +25,19 @@ import { ChurchUserModel } from '../../../church-user/entity/church-user.entity'
 import { SubscriptionModel } from '../../../subscription/entity/subscription.entity';
 import { SubscriptionStatus } from '../../../subscription/const/subscription-status.enum';
 import { subMonths } from 'date-fns';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class ChurchesDomainService implements IChurchesDomainService {
   constructor(
-    @InjectRepository(ChurchModel)
-    private readonly churchRepository: Repository<ChurchModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getChurchRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(ChurchModel) : this.churchRepository;
+    return qr
+      ? qr.manager.getRepository(ChurchModel)
+      : this.txHost.tx.getRepository(ChurchModel);
   }
 
   async findAllChurches(): Promise<ChurchModel[]> {

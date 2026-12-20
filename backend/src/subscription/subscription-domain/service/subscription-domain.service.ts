@@ -7,7 +7,6 @@ import {
 import { ISubscriptionDomainService } from '../interface/subscription-domain.service.interface';
 import { UserModel } from '../../../user/entity/user.entity';
 import { SubscriptionModel } from '../../entity/subscription.entity';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsRelations,
   In,
@@ -16,7 +15,6 @@ import {
   MoreThanOrEqual,
   Not,
   QueryRunner,
-  Repository,
   UpdateResult,
 } from 'typeorm';
 import { SubscriptionPlan } from '../../const/subscription-plan.enum';
@@ -28,16 +26,19 @@ import { SubscribePlanDto } from '../../dto/request/subscribe-plan.dto';
 import { PlanMemberSize } from '../../const/plan-member-size.enum';
 import { BillingCycle } from '../../const/billing-cycle.enum';
 import { PlanAmount } from '../../const/plan-amount.enum';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class SubscriptionDomainService implements ISubscriptionDomainService {
   constructor(
-    @InjectRepository(SubscriptionModel)
-    private readonly repository: Repository<SubscriptionModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(SubscriptionModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(SubscriptionModel)
+      : this.txHost.tx.getRepository(SubscriptionModel);
   }
 
   private getSubscribeDates(billingCycle: BillingCycle) {

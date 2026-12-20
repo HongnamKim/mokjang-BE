@@ -1,7 +1,6 @@
 import { IMobileVerificationDomainService } from '../interface/mobile-verification-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { MobileVerificationModel } from '../../entity/mobile-verification.entity';
-import { Between, LessThan, QueryRunner, Repository } from 'typeorm';
+import { Between, LessThan, QueryRunner } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { VerificationType } from '../../const/verification-type.enum';
 import { TIME_ZONE } from '../../../common/const/time-zone.const';
@@ -14,22 +13,28 @@ import {
   VERIFICATION_CODE_EXPIRE_TIME,
   VERIFICATION_CODE_LENGTH,
 } from '../../const/verification.constraint';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  Injectable,
+} from '@nestjs/common';
 import { addMinutes, subDays } from 'date-fns';
 import { MobileVerificationException } from '../../exception/mobile-verification.exception';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+@Injectable()
 export class MobileVerificationDomainService
   implements IMobileVerificationDomainService
 {
   constructor(
-    @InjectRepository(MobileVerificationModel)
-    private readonly repository: Repository<MobileVerificationModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(MobileVerificationModel)
-      : this.repository;
+      : this.txHost.tx.getRepository(MobileVerificationModel);
   }
 
   async createMobileVerification(

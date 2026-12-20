@@ -3,25 +3,25 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { TempUserModel } from '../../entity/temp-user.entity';
-import { DeleteResult, LessThan, QueryRunner, Repository } from 'typeorm';
+import { DeleteResult, LessThan, QueryRunner } from 'typeorm';
 import { UpdateTempUserDto } from '../../../user/dto/update-temp-user.dto';
 import { ITempUserDomainService } from './interface/temp-user.service.interface';
 import { TempUserException } from '../../const/exception/auth.exception';
 import { subWeeks } from 'date-fns';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class TempUserDomainService implements ITempUserDomainService {
   constructor(
-    @InjectRepository(TempUserModel)
-    private readonly tempUserRepository: Repository<TempUserModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getTempUserRepository(qr?: QueryRunner) {
     return qr
       ? qr.manager.getRepository(TempUserModel)
-      : this.tempUserRepository;
+      : this.txHost.tx.getRepository(TempUserModel);
   }
 
   findTempUserModelByOAuth(

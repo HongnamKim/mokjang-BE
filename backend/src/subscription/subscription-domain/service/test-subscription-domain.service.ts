@@ -1,26 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { ITestSubscriptionDomainService } from '../interface/test-subscription-domain.service.interface';
-import { InjectRepository } from '@nestjs/typeorm';
 import { SubscriptionModel } from '../../entity/subscription.entity';
-import { QueryRunner, Repository } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { UserModel } from '../../../user/entity/user.entity';
 import { SubscriptionPlan } from '../../const/subscription-plan.enum';
 import { SubscriptionStatus } from '../../const/subscription-status.enum';
 import { addDays, subHours } from 'date-fns';
 import { BillingCycle } from '../../const/billing-cycle.enum';
 import { ChurchModel } from '../../../churches/entity/church.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
 @Injectable()
 export class TestSubscriptionDomainService
   implements ITestSubscriptionDomainService
 {
   constructor(
-    @InjectRepository(SubscriptionModel)
-    private readonly repository: Repository<SubscriptionModel>,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
 
   private getRepository(qr?: QueryRunner) {
-    return qr ? qr.manager.getRepository(SubscriptionModel) : this.repository;
+    return qr
+      ? qr.manager.getRepository(SubscriptionModel)
+      : this.txHost.tx.getRepository(SubscriptionModel);
   }
 
   initTestPlan(
