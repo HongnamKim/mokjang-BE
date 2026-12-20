@@ -227,7 +227,7 @@ export class UserDomainService implements IUserDomainService {
   async updateUserMobilePhone(
     user: UserModel,
     newMobilePhone: string,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult> {
     const repository = this.getUserRepository(qr);
 
@@ -315,7 +315,7 @@ export class UserDomainService implements IUserDomainService {
     return result;
   }
 
-  async deleteUser(user: UserModel, qr: QueryRunner): Promise<UpdateResult> {
+  async deleteUser(user: UserModel, qr?: QueryRunner): Promise<UpdateResult> {
     const repository = this.getUserRepository(qr);
 
     const result = await repository.softDelete({ id: user.id });

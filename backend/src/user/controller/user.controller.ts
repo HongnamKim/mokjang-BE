@@ -24,9 +24,6 @@ import {
 import { UserGuard } from '../guard/user.guard';
 import { User } from '../decorator/user.decorator';
 import { UserModel } from '../entity/user.entity';
-import { UseTransaction } from '../../common/decorator/use-transaction.decorator';
-import { QueryRunner } from '../../common/decorator/query-runner.decorator';
-import { QueryRunner as QR } from 'typeorm';
 import { UpdateUserInfoDto } from '../dto/request/update-user-info.dto';
 import { UpdateUserMobilePhoneDto } from '../dto/request/update-user-mobile-phone.dto';
 import { VerifyUserMobilePhoneDto } from '../dto/request/verify-user-mobile-phone.dto';
@@ -53,21 +50,18 @@ export class UserController {
   @ApiDeleteUser()
   @Delete()
   @UseGuards(AccessTokenGuard, UserGuard)
-  @UseTransaction()
-  deleteUser(@User() user: UserModel, @QueryRunner() qr: QR) {
-    return this.userService.deleteUser(user, qr);
+  deleteUser(@User() user: UserModel) {
+    return this.userService.deleteUser(user);
   }
 
   @ApiOperation({ summary: '번호 수정을 위한 인증 요청' })
   @Post('verification/request')
   @UseGuards(AccessTokenGuard, UserGuard)
-  @UseTransaction()
   requestMobileVerification(
     @User() user: UserModel,
     @Body() dto: UpdateUserMobilePhoneDto,
-    @QueryRunner() qr: QR,
   ) {
-    return this.userService.updateUserMobilePhone(user, dto, qr);
+    return this.userService.updateUserMobilePhone(user, dto);
   }
 
   @ApiOperation({ summary: '인증 확인 및 번호 수정' })
@@ -104,9 +98,8 @@ export class UserController {
   }
 
   @Patch('church/leave')
-  @UseTransaction()
   @UseGuards(AccessTokenGuard, UserGuard)
-  leaveChurch(@User() user: UserModel, @QueryRunner() qr: QR) {
-    return this.userService.leaveChurch(user, qr);
+  leaveChurch(@User() user: UserModel) {
+    return this.userService.leaveChurch(user);
   }
 }

@@ -51,7 +51,7 @@ export interface IUserDomainService {
   updateUserMobilePhone(
     user: UserModel,
     newMobilePhone: string,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<UpdateResult>;
 
   findMainAdminUser(church: ChurchModel, qr?: QueryRunner): Promise<UserModel>;
@@ -69,5 +69,5 @@ export interface IUserDomainService {
     qr: QueryRunner,
   ): Promise<UpdateResult>;
 
-  deleteUser(user: UserModel, qr: QueryRunner): Promise<UpdateResult>;
+  deleteUser(user: UserModel, qr?: QueryRunner): Promise<UpdateResult>;
 }

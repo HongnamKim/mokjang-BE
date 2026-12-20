@@ -1,5 +1,7 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { DataSource, QueryRunner } from 'typeorm';
+import { QueryRunner } from 'typeorm';
+import { Transactional, TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import {
   IUSER_DOMAIN_SERVICE,
   IUserDomainService,
@@ -30,7 +32,7 @@ import { UpdatePhoneVerificationMessage } from '../../auth/const/verification-me
 @Injectable()
 export class UserService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
 
     @Inject(IUSER_DOMAIN_SERVICE)
     private readonly userDomainService: IUserDomainService,
@@ -70,11 +72,8 @@ export class UserService {
     return new PatchUserResponseDto(updatedUser);
   }
 
-  async updateUserMobilePhone(
-    user: UserModel,
-    dto: UpdateUserMobilePhoneDto,
-    qr: QueryRunner,
-  ) {
+  @Transactional()
+  async updateUserMobilePhone(user: UserModel, dto: UpdateUserMobilePhoneDto) {
     if (user.mobilePhone === dto.mobilePhone) {
       throw new ConflictException('기존과 동일한 휴대전화 번호입니다.');
     }
@@ -84,7 +83,6 @@ export class UserService {
         user,
         VerificationType.UPDATE_MOBILE_PHONE,
         dto.mobilePhone,
-        qr,
       );
 
     if (dto.isTest) {
@@ -102,41 +100,37 @@ export class UserService {
     dto: VerifyUserMobilePhoneDto,
     //qr: QueryRunner,
   ) {
-    let newMobilePhone: string;
-    const qr = this.dataSource.createQueryRunner();
-    await qr.connect();
-    await qr.startTransaction();
-    try {
-      newMobilePhone =
-        await this.mobileVerificationDomainService.verifyMobileVerification(
+    const result = await this.txHost.withTransaction(async () => {
+      try {
+        const newMobilePhone =
+          await this.mobileVerificationDomainService.verifyMobileVerification(
+            user,
+            VerificationType.UPDATE_MOBILE_PHONE,
+            dto.inputCode,
+          );
+
+        await this.userDomainService.updateUserMobilePhone(
           user,
-          VerificationType.UPDATE_MOBILE_PHONE,
-          dto.inputCode,
-          qr,
+          newMobilePhone,
         );
 
-      await this.userDomainService.updateUserMobilePhone(
-        user,
-        newMobilePhone,
-        qr,
-      );
+        const updatedUser =
+          await this.userDomainService.findUserWithChurchUserById(user.id);
 
-      const updatedUser =
-        await this.userDomainService.findUserWithChurchUserById(user.id, qr);
-
-      await qr.commitTransaction();
-      await qr.release();
-
-      return new PatchUserResponseDto(updatedUser);
-    } catch (error) {
-      if (error instanceof ConflictException) {
-        await qr.commitTransaction();
-      } else {
-        await qr.rollbackTransaction();
+        return { response: new PatchUserResponseDto(updatedUser) };
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          return { conflict: error };
+        }
+        throw error;
       }
-      await qr.release();
-      throw error;
+    });
+
+    if ('conflict' in result) {
+      throw result.conflict;
     }
+
+    return result.response;
   }
 
   async cancelMyJoinRequest(userId: number, qr?: QueryRunner) {
@@ -173,16 +167,13 @@ export class UserService {
     );
   }
 
-  async leaveChurch(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async leaveChurch(user: UserModel) {
     const churchUser =
-      await this.churchUserDomainService.findChurchUserByUserId(user.id, qr);
+      await this.churchUserDomainService.findChurchUserByUserId(user.id);
 
-    await this.churchUserDomainService.leaveChurch(churchUser, qr);
-    await this.userDomainService.updateUserRole(
-      user,
-      { role: UserRole.NONE },
-      qr,
-    );
+    await this.churchUserDomainService.leaveChurch(churchUser);
+    await this.userDomainService.updateUserRole(user, { role: UserRole.NONE });
 
     return {
       success: true,
@@ -190,12 +181,13 @@ export class UserService {
     };
   }
 
-  async deleteUser(user: UserModel, qr: QueryRunner) {
+  @Transactional()
+  async deleteUser(user: UserModel) {
     if (user.churchUser[0]) {
-      await this.churchUserDomainService.leaveChurch(user.churchUser[0], qr);
+      await this.churchUserDomainService.leaveChurch(user.churchUser[0]);
     }
 
-    await this.userDomainService.deleteUser(user, qr);
+    await this.userDomainService.deleteUser(user);
 
     return {
       success: true,
