@@ -103,7 +103,7 @@ export class TempUserDomainService implements ITempUserDomainService {
   async updateTempUser(
     tempUser: TempUserModel,
     dto: UpdateTempUserDto,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ) {
     const tempUserRepository = this.getTempUserRepository(qr);
 

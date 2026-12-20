@@ -9,14 +9,10 @@ import {
   Req,
   Res,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { AuthService } from '../service/auth.service';
 import { ApiTags } from '@nestjs/swagger';
 import { OauthDto } from '../dto/oauth.dto';
-import { TransactionInterceptor } from '../../common/interceptor/transaction.interceptor';
-import { QueryRunner } from '../../common/decorator/query-runner.decorator';
-import { QueryRunner as QR } from 'typeorm';
 import {
   AccessTokenGuard,
   RefreshTokenGuard,
@@ -73,18 +69,22 @@ export class AuthController {
 
   @ApiTestAuth()
   @Post('test/sign-in')
-  @UseInterceptors(TransactionInterceptor)
   async loginTestAuth(
     @Query('provider') provider: string,
     @Query('providerId') providerId: string,
     @Query('loginOption', new DefaultValuePipe(LoginOptionEnum.test))
     loginOption: string,
-    @QueryRunner() qr: QR,
     @Res({ passthrough: true }) res: Response,
   ) {
+    if (
+      loginOption !== LoginOptionEnum.test &&
+      loginOption !== LoginOptionEnum.mobile
+    ) {
+      throw new BadRequestException(AuthException.INVALID_LOGIN_OPTION);
+    }
+
     const loginResult = await this.authService.loginUser(
       new OauthDto(provider, providerId),
-      qr,
     );
 
     if (loginOption === LoginOptionEnum.test) {
@@ -93,18 +93,14 @@ export class AuthController {
       return this.authCookieHelper.handleLoginResult(loginResult, res, true);
     } else if (loginOption === LoginOptionEnum.mobile) {
       return loginResult;
-    } else {
-      throw new BadRequestException(AuthException.INVALID_LOGIN_OPTION);
     }
   }
 
   @ApiMobileLoginAuth()
   @Post('mobile-login')
-  @UseInterceptors(TransactionInterceptor)
-  async mobileLoginAuth(@Body() dto: MobileLoginDto, @QueryRunner() qr: QR) {
+  async mobileLoginAuth(@Body() dto: MobileLoginDto) {
     return this.authService.loginUser(
       new OauthDto(dto.provider, dto.providerId),
-      qr,
     );
   }
 
@@ -126,12 +122,8 @@ export class AuthController {
   }
 
   @OAuthRedirect(SsoEnum.google)
-  async redirectGoogle(
-    @OAuthUser() oauthDto: OauthDto,
-    @QueryRunner() qr: QR,
-    @Res() res: Response,
-  ) {
-    const loginResult = await this.authService.loginUser(oauthDto, qr);
+  async redirectGoogle(@OAuthUser() oauthDto: OauthDto, @Res() res: Response) {
+    const loginResult = await this.authService.loginUser(oauthDto);
 
     this.clearCookie(res);
 
@@ -145,12 +137,8 @@ export class AuthController {
   }
 
   @OAuthRedirect(SsoEnum.naver)
-  async redirectNaver(
-    @OAuthUser() oauthDto: OauthDto,
-    @QueryRunner() qr: QR,
-    @Res() res: Response,
-  ) {
-    const loginResult = await this.authService.loginUser(oauthDto, qr);
+  async redirectNaver(@OAuthUser() oauthDto: OauthDto, @Res() res: Response) {
+    const loginResult = await this.authService.loginUser(oauthDto);
 
     this.clearCookie(res);
 
@@ -164,12 +152,8 @@ export class AuthController {
   }
 
   @OAuthRedirect(SsoEnum.kakao)
-  async redirectKakao(
-    @OAuthUser() oauthDto: OauthDto,
-    @QueryRunner() qr: QR,
-    @Res() res: Response,
-  ) {
-    const loginResult = await this.authService.loginUser(oauthDto, qr);
+  async redirectKakao(@OAuthUser() oauthDto: OauthDto, @Res() res: Response) {
+    const loginResult = await this.authService.loginUser(oauthDto);
 
     this.clearCookie(res);
 
@@ -178,14 +162,12 @@ export class AuthController {
 
   @ApiRequestVerificationCode()
   @Post('verification/request')
-  @UseInterceptors(TransactionInterceptor)
   @UseGuards(TemporalTokenGuard)
   requestVerificationCode(
     @Token(AuthType.TEMP) temporalToken: JwtTemporalPayload,
     @Body() dto: RequestVerificationCodeDto,
-    @QueryRunner() qr: QR,
   ) {
-    return this.authService.requestVerificationCode(temporalToken, dto, qr);
+    return this.authService.requestVerificationCode(temporalToken, dto);
   }
 
   @ApiVerifyVerificationCode()
@@ -201,14 +183,12 @@ export class AuthController {
   @ApiSignIn()
   @Post('sign-in')
   @UseGuards(TemporalTokenGuard)
-  @UseInterceptors(TransactionInterceptor)
   async signIn(
     @Token(AuthType.TEMP) temporalToken: JwtTemporalPayload,
     @Body() dto: RegisterUserDto,
-    @QueryRunner() qr: QR,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const signInResult = await this.authService.signIn(temporalToken, dto, qr);
+    const signInResult = await this.authService.signIn(temporalToken, dto);
 
     this.clearCookie(res);
 

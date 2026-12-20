@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { TempUserModel } from '../entity/temp-user.entity';
-import { QueryRunner } from 'typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { UserModel } from '../../user/entity/user.entity';
 import { OauthDto } from '../dto/oauth.dto';
 import { AuthType } from '../const/enum/auth-type.enum';
@@ -62,7 +62,8 @@ export class AuthService {
 
   private readonly logger = new Logger(AuthService.name);
 
-  async loginUser(oauthDto: OauthDto, qr: QueryRunner) {
+  @Transactional()
+  async loginUser(oauthDto: OauthDto) {
     if (!oauthDto.provider || !oauthDto.providerId) {
       throw new BadRequestException(AuthException.MISSING_OAUTH_DATA);
     }
@@ -70,12 +71,11 @@ export class AuthService {
     const user = await this.userDomainService.findUserModelByOAuth(
       oauthDto.provider,
       oauthDto.providerId,
-      qr,
     );
 
     return user
       ? this.handleRegisteredUser(user)
-      : this.handleNewUser(oauthDto, qr);
+      : this.handleNewUser(oauthDto);
   }
 
   async logoutUser(userId: number, deviceId?: string) {
@@ -96,18 +96,16 @@ export class AuthService {
     };
   }
 
-  private async handleNewUser(oauthDto: OauthDto, qr: QueryRunner) {
+  private async handleNewUser(oauthDto: OauthDto) {
     let tempUser = await this.tempUserDomainService.findTempUserModelByOAuth(
       oauthDto.provider,
       oauthDto.providerId,
-      qr,
     );
 
     if (!tempUser) {
       tempUser = await this.tempUserDomainService.createTempUser(
         oauthDto.provider,
         oauthDto.providerId,
-        qr,
       );
     }
 
@@ -118,14 +116,13 @@ export class AuthService {
     };
   }
 
+  @Transactional()
   async requestVerificationCode(
     temporalToken: JwtTemporalPayload,
     dto: RequestVerificationCodeDto,
-    qr: QueryRunner,
   ) {
     const tempUser = await this.tempUserDomainService.getTempUserById(
       temporalToken.id,
-      qr,
     );
 
     // 하루 요청 횟수 제한 검증
@@ -136,7 +133,7 @@ export class AuthService {
     // 마지막 요청 날짜가 지난 경우, 요청 횟수 초기화
     if (DateUtils.isNewDay(new Date(), tempUser.requestedAt)) {
       tempUser.requestAttempts = 0;
-      await this.tempUserDomainService.initRequestAttempt(tempUser, qr);
+      await this.tempUserDomainService.initRequestAttempt(tempUser);
     }
 
     // 요청 횟수가 초과된 경우
@@ -171,7 +168,6 @@ export class AuthService {
     await this.tempUserDomainService.updateTempUser(
       tempUser,
       updateTempUserDto,
-      qr,
     );
 
     const message =
@@ -249,14 +245,10 @@ export class AuthService {
     }
   }
 
-  async signIn(
-    temporalToken: JwtTemporalPayload,
-    dto: RegisterUserDto,
-    qr: QueryRunner,
-  ) {
+  @Transactional()
+  async signIn(temporalToken: JwtTemporalPayload, dto: RegisterUserDto) {
     const tempUser = await this.tempUserDomainService.getTempUserById(
       temporalToken.id,
-      qr,
     );
 
     if (!tempUser.isVerified) {
@@ -278,9 +270,9 @@ export class AuthService {
       privacyPolicyAgreed: dto.privacyPolicyAgreed,
     };
 
-    const newUser = await this.userDomainService.createUser(createUserDto, qr);
+    const newUser = await this.userDomainService.createUser(createUserDto);
 
-    await this.tempUserDomainService.deleteTempUser(tempUser, qr);
+    await this.tempUserDomainService.deleteTempUser(tempUser);
 
     return this.handleRegisteredUser(newUser);
   }

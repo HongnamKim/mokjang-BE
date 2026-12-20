@@ -5,11 +5,9 @@ import {
   Get,
   InternalServerErrorException,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
-import { TransactionInterceptor } from '../../common/interceptor/transaction.interceptor';
 import { AuthException } from '../const/exception/auth.exception';
 import { SsoEnum } from '../const/enum/sso.enum';
 
@@ -25,7 +23,6 @@ export const OAuthRedirect = (provider: SsoEnum) => {
     Get(`login/${provider}/redirect`),
     ApiExcludeEndpoint(),
     UseGuards(AuthGuard(provider)),
-    UseInterceptors(TransactionInterceptor),
   );
 };
 

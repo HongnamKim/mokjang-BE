@@ -33,7 +33,7 @@ export interface ITempUserDomainService {
   updateTempUser(
     tempUser: TempUserModel,
     dto: UpdateTempUserDto,
-    qr: QueryRunner,
+    qr?: QueryRunner,
   ): Promise<TempUserModel | null>;
 
   incrementVerificationAttempts(
