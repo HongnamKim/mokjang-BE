@@ -4,7 +4,7 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import { catchError, Observable, tap } from 'rxjs';
+import { catchError, concatMap, Observable } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { CustomRequest } from '../custom-request';
 
@@ -26,15 +26,21 @@ export class TransactionInterceptor implements NestInterceptor {
     req.queryRunner = queryRunner;
 
     return next.handle().pipe(
-      catchError(async (e) => {
-        await queryRunner.rollbackTransaction();
-        await queryRunner.release();
-
-        throw e;
-      }),
-      tap(async () => {
+      concatMap(async (data) => {
         await queryRunner.commitTransaction();
         await queryRunner.release();
+
+        return data;
+      }),
+      catchError(async (e) => {
+        if (queryRunner.isTransactionActive) {
+          await queryRunner.rollbackTransaction();
+        }
+        if (!queryRunner.isReleased) {
+          await queryRunner.release();
+        }
+
+        throw e;
       }),
     );
   }
