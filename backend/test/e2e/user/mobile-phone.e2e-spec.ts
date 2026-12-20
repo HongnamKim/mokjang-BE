@@ -26,7 +26,7 @@ const getCtx = useTestApp();
 // 일일 한도·만료·크론 기준일이 결과에 영향을 주므로 KST 정오(UTC 03:00)로 시각을 고정한다.
 // freezeTime 은 JS Date 만 고정하므로, 한도 계산에 쓰이는 createdAt 은 픽스처에서 NOW 로 직접 지정한다
 // (API 가 만든 행의 createdAt 은 DB now() 라서 고정 시각과 다를 수 있다)
-const NOW = '2026-12-20T03:00:00Z';
+const NOW = '2025-06-15T03:00:00Z';
 
 const NEW_MOBILE_PHONE = '01098765432';
 const CODE = '123456'.slice(0, VERIFICATION_CODE_LENGTH);
@@ -194,10 +194,10 @@ describe('POST /users/verification/request', () => {
     expect(await verifications().count()).toBe(2);
   });
 
-  // 검증: 오늘 같은 유형 요청이 한도에 도달하면 막히고, 그 직전 건수까지는 허용된다
-  // 준비: 한도 - 1 건을 createdAt 오늘로 심고 요청(201) → 이제 한도 건이므로 한 번 더 요청
-  // 기대: 첫 요청 201, 다음 요청 409 EXCEED_MAX_VERIFICATION_REQUEST, 행 수는 한도 그대로·발송 1건
-  it('오늘 한도 직전까지는 201, 한도에 도달하면 409', async () => {
+  // 검증: 오늘 같은 유형 요청이 한도 직전 건수면 아직 허용된다
+  // 준비: 한도 - 1 건을 createdAt 오늘로 심기
+  // 기대: 201, 행 수는 한도, 발송 1건
+  it('오늘 한도 직전 건수 → 201', async () => {
     const user = await createUser(getCtx().dataSource);
     for (let i = 0; i < MAX_VERIFICATION_REQUEST - 1; i++) {
       await createMobileVerification(getCtx().dataSource, user, {
@@ -206,16 +206,33 @@ describe('POST /users/verification/request', () => {
       });
     }
 
-    const before = await request(user, validBody);
-    const over = await request(user, validBody);
+    const res = await request(user, validBody);
 
-    expect(before.status).toBe(201);
-    expect(over.status).toBe(409);
-    expect(over.body.message).toBe(
+    expect(res.status).toBe(201);
+    expect(await verifications().count()).toBe(MAX_VERIFICATION_REQUEST);
+    expect(getCtx().sms.sent).toHaveLength(1);
+  });
+
+  // 검증: 오늘 같은 유형 요청이 한도에 도달하면 막힌다
+  // 준비: 한도 건을 createdAt 오늘로 심기
+  // 기대: 409 EXCEED_MAX_VERIFICATION_REQUEST, 행 수 그대로, 발송 0건
+  it('오늘 한도 도달 → 409 EXCEED_MAX_VERIFICATION_REQUEST', async () => {
+    const user = await createUser(getCtx().dataSource);
+    for (let i = 0; i < MAX_VERIFICATION_REQUEST; i++) {
+      await createMobileVerification(getCtx().dataSource, user, {
+        isActive: false,
+        createdAt: new Date(NOW),
+      });
+    }
+
+    const res = await request(user, validBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(
       MobileVerificationException.EXCEED_MAX_VERIFICATION_REQUEST,
     );
     expect(await verifications().count()).toBe(MAX_VERIFICATION_REQUEST);
-    expect(getCtx().sms.sent).toHaveLength(1);
+    expect(getCtx().sms.sent).toHaveLength(0);
   });
 
   // 검증: 어제(KST) 만든 요청은 오늘 한도에 세지 않는다
@@ -226,7 +243,7 @@ describe('POST /users/verification/request', () => {
     for (let i = 0; i < MAX_VERIFICATION_REQUEST; i++) {
       await createMobileVerification(getCtx().dataSource, user, {
         isActive: false,
-        createdAt: new Date('2026-12-19T14:59:00Z'),
+        createdAt: new Date('2025-06-14T14:59:00Z'),
       });
     }
 
@@ -236,10 +253,13 @@ describe('POST /users/verification/request', () => {
   });
 
   // 검증: 문자 발송이 실패하면 502 이고 요청 행이 롤백된다
-  // 준비: 사용자 1명, 다음 발송 실패 예약
-  // 기대: 502 '인증번호 전송 실패. 잠시후 다시 시도해주세요.', 요청 행 0건, 발송 0건
+  // 준비: 이전 active 요청 1건(createdAt 오늘)이 있는 사용자, 다음 발송 실패 예약
+  // 기대: 502 '인증번호 전송 실패. 잠시후 다시 시도해주세요.', 요청 행은 이전 1건뿐이고 isActive true 로 복원, 발송 0건
   it('발송 실패 → 502, 요청 행 롤백', async () => {
     const user = await createUser(getCtx().dataSource);
+    const previous = await createMobileVerification(getCtx().dataSource, user, {
+      createdAt: new Date(NOW),
+    });
     getCtx().sms.failNext();
 
     const res = await request(user, validBody);
@@ -248,7 +268,8 @@ describe('POST /users/verification/request', () => {
     expect(res.body.message).toBe(
       '인증번호 전송 실패. 잠시후 다시 시도해주세요.',
     );
-    expect(await verifications().count()).toBe(0);
+    expect(await verifications().count()).toBe(1);
+    expect((await findVerification(previous.id)).isActive).toBe(true);
     expect(getCtx().sms.sent).toHaveLength(0);
   });
 
@@ -457,19 +478,19 @@ describe('POST /users/verification/verify', () => {
  */
 describe('MobileVerificationService.callCleanUp', () => {
   // 검증: 기준 시각보다 이전에 만료된 행만 삭제된다
-  // 준비: 시각 고정(KST 2026-12-20 정오 → 기준 = KST 12-19 00:00 = UTC 12-18 15:00), 기준 1초 전·기준 정각·기준 1초 후 만료 행
+  // 준비: 시각 고정(KST 2025-06-15 정오 → 기준 = KST 06-14 00:00 = UTC 06-13 15:00), 기준 1초 전·기준 정각·기준 1초 후 만료 행
   // 기대: 1초 전 행만 삭제, 나머지 2건 유지
   it('기준(KST 어제 00:00)보다 이전 만료 행만 삭제', async () => {
     freezeTime(NOW);
     const user = await createUser(getCtx().dataSource);
     const old = await createMobileVerification(getCtx().dataSource, user, {
-      expiresAt: new Date('2026-12-18T14:59:59Z'),
+      expiresAt: new Date('2025-06-13T14:59:59Z'),
     });
     const boundary = await createMobileVerification(getCtx().dataSource, user, {
-      expiresAt: new Date('2026-12-18T15:00:00Z'),
+      expiresAt: new Date('2025-06-13T15:00:00Z'),
     });
     const recent = await createMobileVerification(getCtx().dataSource, user, {
-      expiresAt: new Date('2026-12-18T15:00:01Z'),
+      expiresAt: new Date('2025-06-13T15:00:01Z'),
     });
 
     await getCtx().moduleRef.get(MobileVerificationService).callCleanUp();
