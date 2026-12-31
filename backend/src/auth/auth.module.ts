@@ -3,6 +3,7 @@ import { AuthService } from './service/auth.service';
 import { AuthController } from './controller/auth.controller';
 import { GoogleStrategy } from './strategy/google.strategy';
 import { TokenService } from './service/token.service';
+import { SocialTokenService } from './service/social-token.service';
 import { NaverStrategy } from './strategy/naver.strategy';
 import { KakaoStrategy } from './strategy/kakao.strategy';
 import { AuthCookieHelper } from './helper/auth-cookie.helper';
@@ -24,6 +25,7 @@ import { NotificationDomainModule } from '../notification/notification-domain/no
   providers: [
     AuthService,
     TokenService,
+    SocialTokenService,
     GoogleStrategy,
     NaverStrategy,
     KakaoStrategy,
