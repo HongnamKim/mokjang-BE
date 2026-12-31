@@ -16,10 +16,10 @@ export const TOKEN_COOKIE_OPTIONS = (
 
   return {
     httpOnly: true,
-    secure: NODE_ENV === 'production',
-    sameSite: NODE_ENV === 'development' ? undefined : 'none', //undefined,
+    secure: true, //NODE_ENV !== 'development',
+    sameSite: 'none', //NODE_ENV === 'development' ? undefined : 'none', //undefined,
     maxAge: isClearCookie ? undefined : maxAge,
-    domain: '.ekkly.life',
+    domain: NODE_ENV === 'production' ? '.ekkly.life' : undefined,
     path: '/',
   };
 };

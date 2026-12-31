@@ -86,6 +86,7 @@ import { MobileVerificationModel } from './mobile-verification/entity/mobile-ver
 import { MobileVerificationModule } from './mobile-verification/mobile-verification.module';
 import { CacheModule } from '@nestjs/cache-manager';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { DeviceModel } from './notification/entity/device.entity';
 
 @Module({
   imports: [
@@ -171,6 +172,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
           // 유저 관련 엔티티
           TempUserModel,
           UserModel,
+          DeviceModel,
           // 번호 인증 관련 엔티티
           MobileVerificationModel,
           // 알림 엔티티
@@ -229,7 +231,10 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
           // 교회 일정표/이벤트
           ChurchEventModel,
         ],
-        synchronize: false,
+        // 개발 환경에서만 엔티티 기준 스키마 자동 동기화, 운영은 false
+        synchronize:
+          configService.get<string>(ENV_VARIABLE_KEY.NODE_ENV) ===
+          'development',
       }),
       inject: [ConfigService],
     }),
