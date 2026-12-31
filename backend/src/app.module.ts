@@ -150,6 +150,7 @@ import { DeviceModel } from './notification/entity/device.entity';
         NAVER_CLIENT_SECRET: Joi.string().required(),
         NAVER_CALLBACK_URL: Joi.string().required(),
         // 카카오 로그인
+        KAKAO_APP_ID: Joi.number().required(),
         KAKAO_CLIENT_ID: Joi.string().required(),
         KAKAO_CLIENT_SECRET: Joi.string().required(),
         KAKAO_CALLBACK_URL: Joi.string().required(),
