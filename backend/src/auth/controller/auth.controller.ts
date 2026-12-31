@@ -32,6 +32,7 @@ import {
   JwtTemporalPayload,
 } from '../type/jwt';
 import { TokenService } from '../service/token.service';
+import { SocialTokenService } from '../service/social-token.service';
 import {
   OAuthLogin,
   OAuthRedirect,
@@ -65,6 +66,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly tokenService: TokenService,
+    private readonly socialTokenService: SocialTokenService,
     private readonly configService: ConfigService,
     private readonly authCookieHelper: AuthCookieHelper,
   ) {}
@@ -102,10 +104,12 @@ export class AuthController {
   @Post('mobile-login')
   @UseInterceptors(TransactionInterceptor)
   async mobileLoginAuth(@Body() dto: MobileLoginDto, @QueryRunner() qr: QR) {
-    return this.authService.loginUser(
-      new OauthDto(dto.provider, dto.providerId),
-      qr,
+    const oauthDto = await this.socialTokenService.verify(
+      dto.provider,
+      dto.token,
     );
+
+    return this.authService.loginUser(oauthDto, qr);
   }
 
   @Get('cookie-test')
