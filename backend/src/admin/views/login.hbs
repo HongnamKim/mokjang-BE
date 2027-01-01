@@ -1,0 +1,13 @@
+<div class="login">
+  <div class="box">
+    <h1 class="brand">ekkly<span>어드민</span></h1>
+    {{#if denied}}
+      <p class="stop" role="alert">이 계정은 어드민 권한이 없습니다. 권한이 있는 계정으로 다시 로그인해 주세요.</p>
+    {{else}}
+      <p>어드민 권한이 있는 계정으로 로그인해 주세요.</p>
+    {{/if}}
+    <a class="btn google" href="/admin/login/google">구글로 로그인</a>
+    <a class="btn naver" href="/admin/login/naver">네이버로 로그인</a>
+    <a class="btn kakao" href="/admin/login/kakao">카카오로 로그인</a>
+  </div>
+</div>
