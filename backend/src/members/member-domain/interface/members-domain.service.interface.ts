@@ -64,6 +64,12 @@ export interface IMembersDomainService {
 
   countAllMembers(church: ChurchModel, qr?: QueryRunner): Promise<number>;
 
+  validateMemberLimit(
+    church: ChurchModel,
+    addCount: number,
+    qr?: QueryRunner,
+  ): Promise<void>;
+
   findMemberById(
     church: ChurchModel,
     memberId: number,
