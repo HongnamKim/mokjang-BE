@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { VisitationMetaModel } from './visitation-meta.entity';
 
 @Entity()
@@ -16,10 +17,10 @@ export class VisitationDetailModel extends BaseModel {
   @JoinColumn({ name: 'visitationMetaId' })
   visitationMeta: VisitationMetaModel;
 
-  @Column({ default: '' })
+  @Column({ default: '', transformer: encryptedTransformer })
   visitationContent: string;
 
-  @Column({ default: '' })
+  @Column({ default: '', transformer: encryptedTransformer })
   visitationPray: string;
 
   /*@Index()

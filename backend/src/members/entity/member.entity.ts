@@ -15,6 +15,7 @@ import { FamilyRelationModel } from '../../family-relation/entity/family-relatio
 import { Marriage } from '../const/enum/marriage.enum';
 import { Exclude } from 'class-transformer';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { ChurchModel } from '../../churches/entity/church.entity';
 import { MinistryModel } from '../../management/ministries/entity/ministry.entity';
 import { OfficerModel } from '../../management/officers/entity/officer.entity';
@@ -63,9 +64,21 @@ export class MemberModel extends BaseModel {
   @Index()
   name: string;
 
-  @Column({ length: 15, comment: '휴대폰 전화 번호' })
-  @Index()
+  @Column({
+    length: 120,
+    comment: '휴대폰 전화 번호',
+    transformer: encryptedTransformer,
+  })
   mobilePhone: string;
+
+  @Index()
+  @Exclude()
+  @Column({
+    length: 64,
+    select: false,
+    comment: '휴대폰 번호 검색용 해시',
+  })
+  mobilePhoneHash?: string;
 
   @Column({ default: false, comment: '생일 음력 여부' })
   isLunar: boolean;
@@ -92,9 +105,23 @@ export class MemberModel extends BaseModel {
   @Column({ length: 50, nullable: true, comment: '상세 주소' })
   detailAddress: string;
 
-  @Index()
-  @Column({ length: 15, nullable: true, comment: '집 전화 번호' })
+  @Column({
+    length: 120,
+    nullable: true,
+    comment: '집 전화 번호',
+    transformer: encryptedTransformer,
+  })
   homePhone: string;
+
+  @Index()
+  @Exclude()
+  @Column({
+    length: 64,
+    nullable: true,
+    select: false,
+    comment: '집 전화 번호 검색용 해시',
+  })
+  homePhoneHash?: string;
 
   // 가족 관계
   @OneToMany(() => FamilyRelationModel, (family) => family.me)

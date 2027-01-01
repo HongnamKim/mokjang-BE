@@ -21,6 +21,7 @@ import {
 import { GetMemberOrderEnum } from '../const/enum/get-member-order.enum';
 import { ISearchMembersService } from './interface/search-members.service.interface';
 import { ChurchModel } from '../../churches/entity/church.entity';
+import { hashPhone } from '../../common/utils/encryption.util';
 
 @Injectable()
 export class SearchMembersService implements ISearchMembersService {
@@ -269,8 +270,8 @@ export class SearchMembersService implements ISearchMembersService {
     const findOptionsWhere: FindOptionsWhere<MemberModel> = {
       churchId: church.id,
       name: dto.name && ILike(`%${dto.name}%`),
-      mobilePhone: dto.mobilePhone && Like(`%${dto.mobilePhone}%`),
-      homePhone: dto.homePhone && Like(`%${dto.homePhone}%`),
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
+      homePhoneHash: hashPhone(dto.homePhone),
       address: dto.address && Like(`%${dto.address}%`),
       birth: createDateFilter(dto.birthAfter, dto.birthBefore),
       registeredAt: createDateFilter(dto.registerAfter, dto.registerBefore),
