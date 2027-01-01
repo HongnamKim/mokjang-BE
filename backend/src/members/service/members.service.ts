@@ -195,17 +195,10 @@ export class MembersService {
         vehicleNumber: member.차량번호 ? [member.차량번호] : undefined,
       }));
 
-    const currentMemberCount =
-      await this.membersDomainService.countAllMembers(church);
-
-    if (
-      currentMemberCount + createBulkMemberDto.length >
-      church.subscription.maxMembers
-    ) {
-      throw new ConflictException(
-        `최대 등록 가능 교인 수(${church.subscription.maxMembers}명)를 초과했습니다. 현재 등록된 교인: ${church.memberCount}명, 등록 시도 교인: ${createBulkMemberDto.length}명`,
-      );
-    }
+    await this.membersDomainService.validateMemberLimit(
+      church,
+      createBulkMemberDto.length,
+    );
 
     await this.membersDomainService.createBulkMembers(
       church,
@@ -224,6 +217,8 @@ export class MembersService {
     dto: CreateMemberDto,
     qr: QueryRunner,
   ) {
+    await this.membersDomainService.validateMemberLimit(church, 1, qr);
+
     // 교회의 교인 수 증가
     await this.churchesDomainService.incrementMemberCount(church, qr);
     church.memberCount++;

@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
+import { ConflictException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import { ICHURCHES_DOMAIN_SERVICE } from '../../churches/churches-domain/interface/churches-domain.service.interface';
 import { ChurchModel } from '../../churches/entity/church.entity';
@@ -9,6 +10,8 @@ import { IGROUPS_DOMAIN_SERVICE } from '../../management/groups/groups-domain/in
 import { IMINISTRIES_DOMAIN_SERVICE } from '../../management/ministries/ministries-domain/interface/ministries-domain.service.interface';
 import { IMINISTRY_GROUPS_DOMAIN_SERVICE } from '../../management/ministries/ministries-domain/interface/ministry-groups-domain.service.interface';
 import { IOFFICERS_DOMAIN_SERVICE } from '../../management/officers/officer-domain/interface/officers-domain.service.interface';
+import { IWORSHIP_DOMAIN_SERVICE } from '../../worship/worship-domain/interface/worship-domain.service.interface';
+import { IWORSHIP_ENROLLMENT_DOMAIN_SERVICE } from '../../worship/worship-domain/interface/worship-enrollment-domain.service.interface';
 import { MemberModel } from '../entity/member.entity';
 import { IMEMBERS_DOMAIN_SERVICE } from '../member-domain/interface/members-domain.service.interface';
 import { MembersService } from './members.service';
@@ -17,11 +20,16 @@ describe('MembersService', () => {
   const qr = {} as QueryRunner;
   const church = { id: 1, memberCount: 10 } as ChurchModel;
 
-  const churches = { decrementMemberCount: jest.fn() };
+  const churches = {
+    incrementMemberCount: jest.fn(),
+    decrementMemberCount: jest.fn(),
+  };
   const churchUsers = { isLinkedWithMember: jest.fn() };
   const members = {
     findMemberModelById: jest.fn(),
     deleteMember: jest.fn(),
+    createMember: jest.fn(),
+    validateMemberLimit: jest.fn(),
   };
   const families = { deleteAllFamilyRelations: jest.fn() };
   const groups = {
@@ -51,6 +59,11 @@ describe('MembersService', () => {
       [IOFFICERS_DOMAIN_SERVICE, officers],
       [IMINISTRIES_DOMAIN_SERVICE, ministries],
       [IMINISTRY_GROUPS_DOMAIN_SERVICE, ministryGroups],
+      [IWORSHIP_DOMAIN_SERVICE, { findAllWorships: async () => [] }],
+      [
+        IWORSHIP_ENROLLMENT_DOMAIN_SERVICE,
+        { createNewMemberEnrollments: jest.fn() },
+      ],
     ]);
 
     const moduleRef = await Test.createTestingModule({
@@ -155,6 +168,24 @@ describe('MembersService', () => {
       expect(members.deleteMember).toHaveBeenCalled();
       expect(groups.decrementMembersCount).not.toHaveBeenCalled();
       expect(officers.decrementMembersCount).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createMember', () => {
+    it('교인 한도를 넘으면 등록하지 않는다', async () => {
+      members.validateMemberLimit.mockRejectedValue(new ConflictException());
+
+      await expect(
+        service.createMember(
+          church,
+          { name: '교인', mobilePhone: '01000000000' },
+          qr,
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      expect(members.validateMemberLimit).toHaveBeenCalledWith(church, 1, qr);
+      expect(churches.incrementMemberCount).not.toHaveBeenCalled();
+      expect(members.createMember).not.toHaveBeenCalled();
     });
   });
 });
