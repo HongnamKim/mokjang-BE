@@ -49,6 +49,7 @@ import { MemberSortColumn } from '../../const/enum/list/sort-column.enum';
 import { MemberDisplayColumn } from '../../const/enum/list/display-column.enum';
 import { MarriageStatusFilter } from '../../const/enum/list/marriage-status-filter.enum';
 import { TIME_ZONE } from '../../../common/const/time-zone.const';
+import { hashPhone } from '../../../common/utils/encryption.util';
 import {
   getFromDate,
   getToDate,
@@ -175,23 +176,24 @@ export class MembersDomainService implements IMembersDomainService {
     qr?: QueryRunner,
   ) {
     const membersRepository = this.getMembersRepository(qr);
+    const mobilePhoneHash = hashPhone(dto.mobilePhone);
 
     return membersRepository.find({
       where: [
         {
           churchId: church.id,
           name: ILike(`%${dto.name}%`),
-          mobilePhone: ILike(`%${dto.mobilePhone}%`),
+          mobilePhoneHash,
         },
         {
           churchId: church.id,
           name: ILike(`%${dto.name}%`),
-          mobilePhone: Not(ILike(`%${dto.mobilePhone}%`)),
+          mobilePhoneHash: Not(mobilePhoneHash),
         },
         {
           churchId: church.id,
           name: Not(ILike(`%${dto.name}%`)),
-          mobilePhone: ILike(`%${dto.mobilePhone}%`),
+          mobilePhoneHash,
         },
       ],
       relations: MemberSummarizedRelation,
@@ -223,8 +225,8 @@ export class MembersDomainService implements IMembersDomainService {
     }
 
     if (dto.mobilePhone) {
-      query.andWhere('member.mobilePhone LIKE :mobilePhone', {
-        mobilePhone: `%${dto.mobilePhone}%`,
+      query.andWhere('member.mobilePhoneHash = :phoneHash', {
+        phoneHash: hashPhone(dto.mobilePhone),
       });
     }
 
@@ -425,7 +427,7 @@ export class MembersDomainService implements IMembersDomainService {
       where: {
         churchId: church.id,
         name,
-        mobilePhone,
+        mobilePhoneHash: hashPhone(mobilePhone),
       },
       relations: relationOptions,
     });
@@ -443,7 +445,7 @@ export class MembersDomainService implements IMembersDomainService {
       where: {
         churchId: church.id,
         name,
-        mobilePhone,
+        mobilePhoneHash: hashPhone(mobilePhone),
       },
     });
 
@@ -476,6 +478,8 @@ export class MembersDomainService implements IMembersDomainService {
     const members = repository.create(
       createBulkMemberDto.map((dto) => ({
         ...dto,
+        mobilePhoneHash: hashPhone(dto.mobilePhone),
+        homePhoneHash: hashPhone(dto.homePhone),
         churchId: church.id,
       })),
     );
@@ -515,8 +519,15 @@ export class MembersDomainService implements IMembersDomainService {
       }
     }
 
-    return membersRepository.save({
+    // 저장 결과가 그대로 응답되므로 해시를 뺀다
+    const {
+      mobilePhoneHash: _mobilePhoneHash,
+      homePhoneHash: _homePhoneHash,
+      ...member
+    } = await membersRepository.save({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
+      homePhoneHash: hashPhone(dto.homePhone),
       registeredAt: dto.utcRegisteredAt,
       birth: dto.utcBirth,
       birthdayMMDD: dto.utcBirth
@@ -524,6 +535,8 @@ export class MembersDomainService implements IMembersDomainService {
         : undefined,
       churchId: church.id,
     });
+
+    return member;
   }
 
   async updateMember(
@@ -555,6 +568,9 @@ export class MembersDomainService implements IMembersDomainService {
       } else if (key === 'birth' && dto.utcBirth) {
         partialEntity[key] = dto.utcBirth;
         partialEntity['birthdayMMDD'] = dto.utcBirth.toISOString().slice(5, 10);
+      } else if (key === 'mobilePhone' || key === 'homePhone') {
+        partialEntity[key] = value;
+        partialEntity[`${key}Hash`] = hashPhone(dto[key]);
       } else if (key === 'utcBirth' || key === 'utcRegisteredAt') {
       } else {
         partialEntity[key] = value;
@@ -815,12 +831,13 @@ export class MembersDomainService implements IMembersDomainService {
           vehiclePattern: pattern,
         });
 
-        // 전화번호 검색
-        qb.orWhere('member.mobilePhone LIKE :phonePattern', {
-          phonePattern: pattern,
-        }).orWhere('member.homePhone LIKE :homePhonePattern', {
-          homePhonePattern: pattern,
-        });
+        // 전화번호 검색 (전체 번호)
+        if (/\d/.test(search)) {
+          qb.orWhere(
+            '(member.mobilePhoneHash = :phoneHash OR member.homePhoneHash = :phoneHash)',
+            { phoneHash: hashPhone(search) },
+          );
+        }
       }),
     );
   }
@@ -1102,7 +1119,7 @@ export class MembersDomainService implements IMembersDomainService {
     const whereOptions: FindOptionsWhere<MemberModel> = {
       churchId: church.id,
       name: dto.name && ILike(`%${dto.name}%`),
-      mobilePhone: dto.mobilePhone && ILike(`%${dto.mobilePhone}%`),
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
     };
 
     return repository.find({

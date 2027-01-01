@@ -14,6 +14,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { MemberModel } from '../../../members/entity/member.entity';
+import { hashPhone } from '../../../common/utils/encryption.util';
 
 export class RequestInfoDomainService implements IRequestInfoDomainService {
   constructor(
@@ -64,7 +65,7 @@ export class RequestInfoDomainService implements IRequestInfoDomainService {
       where: {
         churchId: church.id,
         name,
-        mobilePhone,
+        mobilePhoneHash: hashPhone(mobilePhone),
       },
     });
   }
@@ -123,6 +124,7 @@ export class RequestInfoDomainService implements IRequestInfoDomainService {
 
     return requestInfoRepository.save({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
       churchId: church.id,
       memberId: member.id,
       requestInfoExpiresAt: DateUtils.calculateExpiryDate(

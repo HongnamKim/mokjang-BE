@@ -9,11 +9,12 @@ import {
 } from 'typeorm';
 import { Exclude } from 'class-transformer';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { ChurchModel } from '../../churches/entity/church.entity';
 import { MemberModel } from '../../members/entity/member.entity';
 
 @Entity()
-@Unique(['churchId', 'name', 'mobilePhone'])
+@Unique(['churchId', 'name', 'mobilePhoneHash'])
 export class RequestInfoModel extends BaseModel {
   @Column()
   @Index()
@@ -41,9 +42,21 @@ export class RequestInfoModel extends BaseModel {
   @Index()
   name: string;
 
-  @Column({ length: 15, comment: '휴대폰 전화 번호' })
-  @Index()
+  @Column({
+    length: 120,
+    comment: '휴대폰 전화 번호',
+    transformer: encryptedTransformer,
+  })
   mobilePhone: string;
+
+  @Index()
+  @Exclude()
+  @Column({
+    length: 64,
+    select: false,
+    comment: '휴대폰 번호 검색용 해시',
+  })
+  mobilePhoneHash?: string;
 
   @Column({ default: 1, comment: '정보 요청 문자 전송 횟수' })
   requestInfoAttempts: number;
