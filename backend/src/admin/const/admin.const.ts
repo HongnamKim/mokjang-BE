@@ -19,3 +19,7 @@ export const ADMIN_COOKIE_OPTIONS: CookieOptions = {
 };
 
 export const ADMIN_CLEAR_COOKIE_OPTIONS = COOKIE_OPTIONS;
+
+export const ADMIN_PAGE_SIZE = 20;
+export const ADMIN_MEMBER_LIMIT_MAX = 100_000;
+export const ADMIN_REASON_MAX_LENGTH = 200;
