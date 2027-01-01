@@ -117,6 +117,8 @@ import { AdminLogModel } from './admin/entity/admin-log.entity';
         DB_USERNAME: Joi.string().required(),
         DB_PASSWORD: Joi.string().required(),
         DB_DATABASE: Joi.string().required(),
+        // 개인정보 암호화 키 (32바이트, base64)
+        ENCRYPTION_KEY: Joi.string().base64().length(44).required(),
         // 정보 요청
         DAILY_REQUEST_INFO_LIMITS: Joi.number().required(),
         DAILY_REQUEST_INFO_RETRY_LIMITS: Joi.number().required(),
