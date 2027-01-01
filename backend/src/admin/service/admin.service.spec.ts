@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { ChurchUserModel } from '../../church-user/entity/church-user.entity';
 import { ChurchModel } from '../../churches/entity/church.entity';
 import { ChurchesService } from '../../churches/service/churches.service';
+import { hashPhone } from '../../common/utils/encryption.util';
 import { MemberModel } from '../../members/entity/member.entity';
 import { SubscriptionModel } from '../../subscription/entity/subscription.entity';
 import { ChurchUserRole } from '../../user/const/user-role.enum';
@@ -13,6 +14,8 @@ import { UserModel } from '../../user/entity/user.entity';
 import { AdminLogModel } from '../entity/admin-log.entity';
 import { AdminInputException } from '../exception/admin-input.exception';
 import { AdminService } from './admin.service';
+
+process.env.ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64');
 
 describe('AdminService', () => {
   const ADMIN_ID = 7;
@@ -138,10 +141,10 @@ describe('AdminService', () => {
       return qb.where.mock.calls[0];
     };
 
-    it('숫자와 하이픈만 있으면 전화번호로 찾는다', async () => {
-      await expect(whereOf('010-1234')).resolves.toEqual([
-        'user.mobilePhone LIKE :keyword',
-        { keyword: '%0101234%' },
+    it('숫자와 하이픈만 있으면 전체 전화번호로 찾는다', async () => {
+      await expect(whereOf('010-1234-5678')).resolves.toEqual([
+        'user.mobilePhoneHash = :phoneHash',
+        { phoneHash: hashPhone('01012345678') },
       ]);
     });
 

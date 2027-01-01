@@ -25,6 +25,7 @@ import {
 import { AdminLogModel } from '../entity/admin-log.entity';
 import { AdminInputException } from '../exception/admin-input.exception';
 import { escapeLike, formatNumber } from '../util/admin-format.util';
+import { hashPhone } from '../../common/utils/encryption.util';
 
 @Injectable()
 export class AdminService {
@@ -102,8 +103,8 @@ export class AdminService {
     const query = this.getUserQuery();
 
     if (/^[\d\s-]+$/.test(keyword)) {
-      query.where('user.mobilePhone LIKE :keyword', {
-        keyword: `%${keyword.replace(/\D/g, '')}%`,
+      query.where('user.mobilePhoneHash = :phoneHash', {
+        phoneHash: hashPhone(keyword),
       });
     } else if (keyword) {
       query.where('user.name ILIKE :keyword', {

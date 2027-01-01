@@ -37,6 +37,7 @@ export class BulkMemberDto {
   @ApiProperty()
   @IsString()
   @IsPhoneNumber('KR')
+  @MaxLength(15)
   휴대전화번호: string; //"01043215678",
 
   @ApiPropertyOptional({

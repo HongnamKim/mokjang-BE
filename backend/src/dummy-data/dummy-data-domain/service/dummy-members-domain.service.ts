@@ -17,6 +17,7 @@ import {
 import { Gender } from '../../../members/const/enum/gender.enum';
 import { Marriage } from '../../../members/const/enum/marriage.enum';
 import { Baptism } from '../../../members/const/enum/baptism.enum';
+import { hashPhone } from '../../../common/utils/encryption.util';
 
 @Injectable()
 export class DummyMembersDomainService implements IDummyMembersDomainService {
@@ -36,6 +37,8 @@ export class DummyMembersDomainService implements IDummyMembersDomainService {
 
     return membersRepository.create({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
+      homePhoneHash: hashPhone(dto.homePhone),
       birth: dto.utcBirth,
       registeredAt: dto.utcRegisteredAt,
       birthdayMMDD: dto.utcBirth?.toISOString().slice(5, 10),
