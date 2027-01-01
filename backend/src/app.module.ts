@@ -88,6 +88,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DeviceModel } from './notification/entity/device.entity';
 import { AdminModule } from './admin/admin.module';
+import { AdminLogModel } from './admin/entity/admin-log.entity';
 
 @Module({
   imports: [
@@ -232,6 +233,8 @@ import { AdminModule } from './admin/admin.module';
           WorshipTargetGroupModel,
           // 교회 일정표/이벤트
           ChurchEventModel,
+          // 어드민
+          AdminLogModel,
         ],
         // 개발 환경에서만 엔티티 기준 스키마 자동 동기화, 운영은 false
         synchronize:
