@@ -18,7 +18,7 @@
 |---|---|
 | 런타임 / 언어 | Node.js 22, TypeScript 5.6 |
 | 프레임워크 | NestJS 10 (`@nestjs/{core,common,platform-express}`) |
-| DB / ORM | PostgreSQL 16, TypeORM 0.3 (`synchronize: false`, 마이그레이션 미사용) |
+| DB / ORM | PostgreSQL 16, TypeORM 0.3 (개발 환경만 `synchronize`, 마이그레이션은 서버가 켜질 때 자동 실행) |
 | 인증 | Passport (Google / Naver / Kakao OAuth), JWT(쿠키 저장), 휴대전화 문자 인증 |
 | 메시징 | Solapi SDK (SMS · 카카오 알림톡) — 코드상 이름은 `coolsms` 잔재 |
 | 횡단 관심사 | `@nestjs/{schedule,event-emitter,cache-manager,throttler,swagger}`, helmet, xss, Joi |
@@ -47,16 +47,16 @@ mokjang-BE/
 cd backend
 npm install
 
-# 1) 로컬 PostgreSQL 기동 (DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE 를 .env 에서 읽음)
-docker compose up -d
+# 1) backend/.env.example 을 .env.local 로 복사해 값 채우기 — 키 설명은 docs/operations.md 참고
 
-# 2) backend/.env 작성 — 필요한 키 목록은 docs/operations.md 참고
+# 2) 로컬 PostgreSQL 기동 (DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE 를 .env.local 에서 읽음)
+docker compose --env-file .env.local up -d postgres
 
 # 3) 개발 서버
 npm run start:dev          # http://localhost:${PORT:-3000}
 ```
 
-부팅 시 `AppService.onApplicationBootstrap()`이 권한 유닛(`domain × action`) 마스터 데이터를 자동 시딩합니다. 스키마는 자동 생성되지 않으므로(`synchronize: false`) DB 테이블은 별도로 준비해야 합니다.
+부팅 시 `AppService.onApplicationBootstrap()`이 권한 유닛(`domain × action`) 마스터 데이터를 자동 시딩합니다. 테이블은 개발 환경(`NODE_ENV=development`)에서만 엔티티 기준으로 자동 생성·동기화되며, 운영 DB에는 직접 만들어야 합니다.
 
 ## 주요 스크립트
 

@@ -12,9 +12,9 @@
   1. Passport 전략(`strategy/`)이 프로필에서 `provider`, `id`만 추출.
   2. `loginUser()`가 `provider + providerId`로 `User` 조회. 있으면 access+refresh 발급, 없으면 `TempUser` 생성 후 `temporal` 토큰만 발급.
   3. `AuthCookieHelper.handleLoginResult()`가 쿠키를 심고 `CLIENT_HOST`로 리다이렉트(temporal이면 `/register`).
-  4. `POST /auth/verification/request` → 6자리 코드 생성·SMS 발송(일일 한도, 만료 시간은 env). `production`은 사용자에게만, `betaTest`는 관리자 번호에도, `internalTest`는 응답으로 코드 반환.
+  4. `POST /auth/verification/request` → 6자리 코드 생성·SMS 발송(일일 한도, 만료 시간은 env). `production`은 사용자에게만, `betaTest`는 관리자 번호에도, `internalTest`(기본값)는 응답으로 코드 반환. 운영에서는 `internalTest`도 `production`과 같이 문자로 보냅니다.
   5. `POST /auth/sign-in` → `isVerified`와 개인정보 동의 확인 → `User` 생성, `TempUser` 삭제, access/refresh 발급.
-- **테스트 로그인**: `POST /auth/test/sign-in`은 쿼리로 넘긴 `provider/providerId`로 즉시 로그인합니다. 환경 가드가 없습니다. `POST /auth/mobile-login`은 쿠키 대신 body로 토큰을 돌려줍니다(모바일 앱용).
+- **테스트 로그인**: `POST /auth/test/sign-in`은 쿼리로 넘긴 `provider/providerId`로 즉시 로그인합니다. 개발용이며 운영에서는 404입니다. `POST /auth/mobile-login`은 쿠키 대신 body로 토큰을 돌려줍니다(모바일 앱용).
 - **정리 작업**: 매일 04:00 생성 1주 지난 TempUser 삭제.
 
 ### user (`src/user/`)

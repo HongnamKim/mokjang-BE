@@ -14,8 +14,8 @@
 | GET | `/error/{not-found,bad-request,unauthorized,forbidden,internal-server}` | 에러 응답 테스트 스텁 | |
 | GET | `/auth/login/{google,naver,kakao}` | OAuth 진입 | passport |
 | GET | `/auth/login/{google,naver,kakao}/redirect` | OAuth 콜백 → 쿠키 세팅 후 리다이렉트 | passport, Tx |
-| POST | `/auth/test/sign-in` | 테스트 로그인(`provider`, `providerId`, `loginOption`) | Tx |
-| POST | `/auth/mobile-login` | 모바일용 로그인(토큰 body 반환) | Tx |
+| POST | `/auth/test/sign-in` | 테스트 로그인(`provider`, `providerId`, `loginOption`, 운영에서는 404) | Tx |
+| POST | `/auth/mobile-login` | 모바일용 로그인(소셜 토큰을 제공사에 확인 후 토큰 body 반환) | Tx |
 | GET | `/auth/cookie-test` | 요청 쿠키 반환(디버그) | |
 | GET | `/auth/temporal-token` | temporal 토큰 유효 여부 | Temporal |
 | POST | `/auth/verification/request` | 가입 인증번호 SMS 요청 | Temporal, Tx |
@@ -25,7 +25,7 @@
 | POST | `/auth/logout` | 토큰 쿠키 삭제 | |
 | GET | `/users` | 내 계정(churchUser 포함) | AT |
 | PATCH | `/users` | 계정 정보 수정 | AT, U |
-| DELETE | `/users` | 회원 탈퇴 | AT, U, Tx |
+| DELETE | `/users` | 회원 탈퇴(회원 행 완전 삭제, 교회 소유자는 409) | AT, U, Tx |
 | POST | `/users/verification/request` | 번호 변경 인증 요청 | AT, U, Tx |
 | POST | `/users/verification/verify` | 번호 변경 확정 | AT, U |
 | GET | `/users/church/join-request` | 내 가입 신청 목록 | AT |
@@ -56,7 +56,7 @@
 | GET | `/subscribe/current` | 현재 구독(EXPIRED 제외) | AT, U |
 | POST | `/subscribe/trial` | 무료 체험 시작 | AT, U, Tx |
 | POST/PATCH/DELETE | `/subscribe/{subscribe,restore,retry,upgrade,downgrade,cancel,expire}` | 유료 구독 계열 — 모두 `GoneException` | |
-| DELETE | `/subscribe/cleanup/manual/expired-trials` | 만료 체험 정리 | |
+| DELETE | `/subscribe/cleanup/manual/expired-trials` | 만료 체험 정리(운영에서는 404) | |
 | GET | `/order` | 결제 이력(커서) | AT, U |
 | POST | `/order/sample` | 샘플 주문 50건 | AT, U |
 | DELETE | `/order/:orderId` | (핸들러 본문 없음) | AT, U |
@@ -66,7 +66,7 @@
 
 | 메서드 | 경로 | 설명 | 가드 |
 |---|---|---|---|
-| GET | `/churches` | 전체 교회 목록 | |
+| GET | `/churches` | 전체 교회 목록(운영에서는 404) | |
 | POST | `/churches` | 교회 생성(무료체험 구독 선행 필요) | AT, U, Tx |
 | GET | `/churches/:churchId` | 교회 조회 | AT, CM |
 | PATCH | `/churches/:churchId` | 교회 정보 수정 | AT, U, CO, Sub |
@@ -140,6 +140,7 @@
 | PATCH | `/groups/:groupId/{leader,name,structure}` | 그룹장 / 이름 / 상위·순서 변경 | W(management), Tx |
 | GET / PATCH / DELETE | `/groups/:groupId/members` | 소속 교인 조회 / 추가 / 제거 | AT,CM / W(management), Tx |
 | PATCH | `/groups/:groupId/members/refresh-count` | 그룹 교인 수 재집계 | W(management) |
+| GET | `/groups/all`, `/officers/all`, `/ministry-groups/all` | 그룹 / 직분 / 사역그룹 전체 조회 | AT,CM |
 | GET / POST | `/officers` | 직분 목록 / 생성 | R / W(management), Tx |
 | GET | `/officers/unassigned-member` | 직분 없는 교인 | AT, CM |
 | PATCH | `/officers/refresh-count` | 재집계 | W(management), Tx |
@@ -230,4 +231,17 @@
 | GET | `/churches/:churchId/home/schedules[/status]` | 내 담당 일정 / 상태별 카운트 | AT, CM |
 | GET | `/churches/:churchId/home/reports` | 내가 수신자인 보고 | AT, CM |
 | GET | `/churches/:churchId/home/worship-attendances` | 예배 저출석 교인 | AT, CM |
-| POST | `/dummy/:churchId/members` | 더미 교인 20명 생성 | |
+| POST | `/dummy/:churchId/members` | 더미 교인 20명 생성(운영에서는 404) | |
+
+## 어드민 (서버 렌더링 화면)
+
+`AdminGuard`는 어드민 전용 쿠키를 확인합니다. Swagger에는 나오지 않습니다.
+
+| 메서드 | 경로 | 설명 | 가드 |
+|---|---|---|---|
+| GET | `/admin/login` | 로그인 화면(구글·네이버·카카오 OAuth) | |
+| POST | `/admin/logout` | 로그아웃 | |
+| GET | `/admin/churches[/:churchId]` | 교회 목록 / 상세 | AdminGuard |
+| POST | `/admin/churches/:churchId/limit` | 교인 한도 변경 | AdminGuard |
+| GET / POST | `/admin/churches/:churchId/owner` | 소유자 변경 화면 / 변경 | AdminGuard |
+| GET | `/admin/users[/:userId]` | 회원 목록 / 상세 | AdminGuard |

@@ -19,7 +19,7 @@ NestJS (backend/src/main.ts)
   └─ CacheModule (in-memory, TTL 300s)
         │
         ▼
-PostgreSQL 16 (TypeORM, synchronize:false)      외부: Solapi(SMS/알림톡), Google/Naver/Kakao OAuth
+PostgreSQL 16 (TypeORM)      외부: Solapi(SMS/알림톡), Google/Naver/Kakao OAuth, Apple 로그인
 ```
 
 진입점은 `src/main.ts`, 루트 모듈은 `src/app.module.ts`입니다. 루트 모듈이 48개 엔티티를 수동 배열로 등록하고, 26개 기능 모듈과 3개 도메인 모듈(`ChurchesDomainModule`, `MembersDomainModule`, `PermissionDomainModule`)을 import 합니다.
@@ -112,7 +112,7 @@ HTTP 요청 밖(크론, `@OnEvent` 핸들러)에서는 서비스가 `dataSource.
 - 토큰 3종: `temporal`(가입 진행 중), `access`, `refresh`. payload는 `{ id, type }`. secret은 전역 `JwtModule`.
 - 추상 `JwtTokenGuard`(`guard/jwt.guard.ts`)가 **쿠키**에서 토큰을 읽습니다. 쿠키 이름 자체가 환경변수(`ACCESS_TOKEN_KEY` 등)입니다.
 - 쿠키 옵션(`const/token-cookie-option.const.ts`): `httpOnly`, `secure`(production만), `sameSite: 'none'`(development는 미설정), `domain: '.ekkly.life'` 하드코딩, access 30분(dev 14일) / refresh 14일.
-- `POST /auth/token/rotate`는 access만 재발급하며 refresh 회전이나 서버측 무효화 저장소는 없습니다.
+- `POST /auth/token/rotate`는 access만 재발급하며 refresh 회전이나 서버측 무효화 저장소는 없습니다. 탈퇴한 사용자의 토큰이면 401입니다.
 
 ### 가드 조합 규약
 
@@ -141,7 +141,7 @@ UseGuards(AccessTokenGuard, ChurchManagerGuard, SubscriptionGuard, createDomainG
 
 ## 5. DB 규약 (TypeORM)
 
-- `synchronize: false`, **마이그레이션 파일·CLI 스크립트 없음**. 스키마는 DB에서 수동 관리됩니다. 엔티티는 `app.module.ts`에 수동 나열합니다.
+- `synchronize`는 개발 환경에서만 켜지고, 운영 스키마는 DB에서 수동 관리됩니다. 마이그레이션(`src/migrations/`)은 `migrationsRun: true`로 서버가 켜질 때 실행되며 CLI 스크립트는 없습니다. 엔티티는 `app.module.ts`에 수동 나열합니다.
 - 엔티티 클래스는 `*Model`, 파일은 `*.entity.ts`. FK는 `xxxId` 컬럼을 명시 선언하고 `@JoinColumn({ name: 'xxxId' })`로 연결. camelCase 컬럼명.
 - 날짜는 `timestamptz`로 통일하고, 애플리케이션에서 `fromZonedTime(..., 'Asia/Seoul')`로 변환합니다.
 - `@Index` 129회, 복합 인덱스 7개(알림, 문자인증, 교육보고), 복합 유니크 5개(`request_info(churchId,name,mobilePhone)`, `church_join_stat(userId,date)`, `permission_unit(domain,action)`, `church(joinCode)` 등).
