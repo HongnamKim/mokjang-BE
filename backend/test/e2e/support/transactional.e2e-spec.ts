@@ -6,6 +6,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { useTestApp } from '../../support/app';
+import { hashPhone } from '../../../src/common/utils/encryption.util';
 import { UserModel } from '../../../src/user/entity/user.entity';
 
 const getCtx = useTestApp();
@@ -22,6 +23,7 @@ function insertUser(txHost: TransactionHost<TransactionalAdapterTypeOrm>) {
     providerId: 'tx-provider',
     name: '트랜잭션사용자',
     mobilePhone: '01012345678',
+    mobilePhoneHash: hashPhone('01012345678'),
   });
 }
 

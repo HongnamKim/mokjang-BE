@@ -59,6 +59,12 @@ export class OfficersService {
     return new OfficerPaginationResponseDto(data);
   }
 
+  async getAllOfficers(church: ChurchModel) {
+    const data = await this.officersDomainService.findAllOfficers(church);
+
+    return new OfficerPaginationResponseDto(data);
+  }
+
   async createOfficer(
     church: ChurchModel,
     dto: CreateOfficerDto,

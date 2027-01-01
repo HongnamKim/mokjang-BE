@@ -13,6 +13,7 @@ import {
   createUser,
 } from '../../support/fixtures';
 import { http } from '../../support/http';
+import { expectStoredPhone } from '../../support/stored-phone';
 import { ChurchUserModel } from '../../../src/church-user/entity/church-user.entity';
 import { ChurchException } from '../../../src/churches/const/exception/church.exception';
 import { ChurchModel } from '../../../src/churches/entity/church.entity';
@@ -135,7 +136,7 @@ describe('POST /churches', () => {
   // 검증: 정상 생성 흐름 전체와 부수 효과
   // 준비: 시각 고정, role none 사용자 + 무료체험 구독(pending)
   // 기대: 201, 응답 name·joinCode. DB 교회(입력값·ownerUserId·subscriptionId·joinCode 형식·memberCount 1),
-  //   구독 active, Member(사용자의 name·mobilePhone), ChurchUser(owner·권한 활성·memberId), users.role owner
+  //   구독 active, Member(사용자의 name·mobilePhone, DB 에는 암호문과 해시), ChurchUser(owner·권한 활성·memberId), users.role owner
   // [확인 필요] 응답의 memberCount 는 0 인데 DB 는 1 이다(응답이 memberCount 증가 전의 객체)
   it('role none + 무료체험 구독 → 201, 교회·구독 active·교인·ChurchUser(owner)·role owner', async () => {
     freezeTime(NOW);
@@ -175,6 +176,12 @@ describe('POST /churches', () => {
       name: user.name,
       mobilePhone: user.mobilePhone,
     });
+    await expectStoredPhone(
+      getCtx().dataSource,
+      MemberModel,
+      members[0].id,
+      user.mobilePhone,
+    );
 
     const churchUsers = await getCtx()
       .dataSource.getRepository(ChurchUserModel)

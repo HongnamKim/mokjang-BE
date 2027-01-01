@@ -3,9 +3,11 @@ import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { configureApp } from './app.setup';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { setupAdmin } from './admin/admin.setup';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configureApp(app);
   app.use(
     helmet({
@@ -37,6 +39,8 @@ async function bootstrap() {
       contentSecurityPolicy: false,
     }),
   );
+
+  setupAdmin(app);
 
   const isProduction = process.env.NODE_ENV === 'production';
 

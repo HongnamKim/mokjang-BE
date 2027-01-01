@@ -19,6 +19,11 @@ export const ApiDeleteUser = () =>
   applyDecorators(
     ApiOperation({
       summary: '회원 탈퇴',
+      description:
+        '<p>회원 정보와 교회 가입 정보, 기기, 가입 신청, 휴대전화 인증 기록을 완전히 삭제합니다.</p>' +
+        '<p>교인 명부와 교회의 기록은 삭제하지 않습니다.</p>' +
+        '<p>교회 소유자는 탈퇴할 수 없습니다. (409)</p>' +
+        '<p>애플 회원은 appleAuthorizationCode 를 보내면 애플과의 연결도 끊습니다. 코드가 잘못되면 400</p>',
     }),
   );
 

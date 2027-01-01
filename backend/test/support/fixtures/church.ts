@@ -4,6 +4,7 @@ import { ChurchJoinRequestStatusEnum } from '../../../src/church-join/const/chur
 import { ChurchJoinModel } from '../../../src/church-join/entity/church-join.entity';
 import { ChurchUserModel } from '../../../src/church-user/entity/church-user.entity';
 import { ChurchModel } from '../../../src/churches/entity/church.entity';
+import { hashPhone } from '../../../src/common/utils/encryption.util';
 import { MemberModel } from '../../../src/members/entity/member.entity';
 import { DomainAction } from '../../../src/permission/const/domain-action.enum';
 import { DomainType } from '../../../src/permission/const/domain-type.enum';
@@ -44,16 +45,18 @@ export function createTrialSubscription(
   });
 }
 
-// 교인 1명 (NOT NULL 컬럼: churchId, name, mobilePhone). 교회 memberCount 는 바꾸지 않는다
+// 교인 1명 (NOT NULL 컬럼: churchId, name, mobilePhone, mobilePhoneHash). 교회 memberCount 는 바꾸지 않는다
 export function createMember(
   ds: DataSource,
   church: ChurchModel,
   overrides: Partial<MemberModel> = {},
 ): Promise<MemberModel> {
+  const mobilePhone = overrides.mobilePhone ?? '01000000000';
   return ds.getRepository(MemberModel).save({
     churchId: church.id,
     name: '테스트교인',
-    mobilePhone: '01000000000',
+    mobilePhone,
+    mobilePhoneHash: hashPhone(mobilePhone),
     ...overrides,
   });
 }

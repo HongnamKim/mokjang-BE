@@ -1,5 +1,6 @@
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { UserModel } from '../../user/entity/user.entity';
 
 @Entity()
@@ -22,6 +23,10 @@ export class PaymentMethodModel extends BaseModel {
   @Column({ comment: '카드사', nullable: true })
   cardName: string;
 
-  @Column({ comment: '빌키', nullable: true })
+  @Column({
+    comment: '빌키',
+    nullable: true,
+    transformer: encryptedTransformer,
+  })
   bid: string;
 }

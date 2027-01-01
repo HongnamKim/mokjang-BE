@@ -1,0 +1,155 @@
+<main>
+  <div class="head">
+    <div>
+      <h1>교회</h1>
+      <p class="muted num">{{#if name}}‘{{name}}’ 검색 결과{{else}}전체{{/if}} {{total}}곳</p>
+    </div>
+    <form class="search" role="search" action="/admin/churches">
+      <input name="name" value="{{name}}" placeholder="교회 이름" aria-label="교회 이름">
+      <button class="btn">검색</button>
+    </form>
+  </div>
+  <div class="wrap">
+    {{#if items}}
+    <table>
+      <thead><tr><th>이름</th><th>교인 수 / 한도</th><th class="hide"></th><th class="hide">소유자</th><th class="hide">만든 날</th></tr></thead>
+      <tbody>
+        {{#each items}}
+        <tr data-href="{{href}}">
+          <td><a class="name" href="{{href}}">{{name}}</a></td>
+          <td>
+            {{#if meter}}
+            <div class="cap"><span class="num nowrap">{{count}} / {{max}}명</span>{{#with meter}}<div class="meter {{state}}" role="meter" aria-label="교인 한도 사용량" aria-valuemin="0" aria-valuemax="{{max}}" aria-valuenow="{{now}}"><i style="width:{{percent}}%"></i></div>{{/with}}</div>
+            {{else}}
+            <span class="num nowrap">{{count}}명</span>
+            {{/if}}
+          </td>
+          <td class="hide">{{#if meter}}{{#if meter.label}}<span class="tag {{meter.state}}">{{meter.label}}</span>{{/if}}{{else}}<span class="tag">구독 없음</span>{{/if}}</td>
+          <td class="hide nowrap">{{#if owner}}{{owner}}{{else}}-{{/if}}</td>
+          <td class="hide num nowrap">{{createdAt}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{else}}
+    <div class="empty">{{#if name}}이 이름을 가진 교회가 없습니다.{{else}}아직 교회가 없습니다.{{/if}}</div>
+    {{/if}}
+  </div>
+  {{#with pager}}
+  <div class="pager">
+    <span class="num">{{page}} / {{lastPage}}쪽</span>
+    <div>
+      {{#if prev}}<a class="btn" href="{{prev}}">이전</a>{{else}}<span class="btn off">이전</span>{{/if}}
+      {{#if next}}<a class="btn" href="{{next}}">다음</a>{{else}}<span class="btn off">다음</span>{{/if}}
+    </div>
+  </div>
+  {{/with}}
+</main>
+
+{{#if church}}
+<dialog data-back="{{back}}" aria-labelledby="modal-title">
+  <div class="mh">
+    <div><h1 id="modal-title" tabindex="-1" {{#unless form.error}}autofocus{{/unless}}>{{church.name}}</h1></div>
+    <a class="x" href="{{back}}" aria-label="닫기">×</a>
+  </div>
+  <div class="mb">
+    {{#if saved}}<p class="flash" role="status">저장했습니다. {{saved}}</p>{{/if}}
+
+    <h2>교인 한도</h2>
+    {{#if church.meter}}
+    <div class="big num">{{church.count}}<small> / {{church.max}}명</small></div>
+    {{#with church.meter}}<div class="meter {{state}}" role="meter" aria-label="교인 한도 사용량" aria-valuemin="0" aria-valuemax="{{max}}" aria-valuenow="{{now}}"><i style="width:{{percent}}%"></i></div>{{/with}}
+    <p class="muted num">{{#if church.left}}{{church.left}}명 더 등록할 수 있습니다.{{else}}한도에 도달해 교인을 더 등록할 수 없습니다.{{/if}}</p>
+    <form method="post" action="{{form.action}}" novalidate>
+      <div class="row">
+        <label>새 한도(명)<input name="max" type="number" min="1" inputmode="numeric" autocomplete="off" value="{{form.max}}" {{#if form.maxInvalid}}aria-invalid="true" aria-describedby="form-error" autofocus{{/if}}></label>
+        <label>사유<input name="reason" maxlength="{{form.reasonMaxLength}}" autocomplete="off" value="{{form.reason}}" {{#if form.reasonInvalid}}aria-invalid="true" aria-describedby="form-error" autofocus{{/if}}></label>
+        <button class="btn pri">한도 변경</button>
+      </div>
+      {{#if form.error}}<p class="err" id="form-error" role="alert">{{form.error}}</p>{{/if}}
+    </form>
+    {{else}}
+    <div class="big num">{{church.count}}<small>명</small></div>
+    <p class="muted">구독 없음. 구독이 없는 교회는 한도를 바꿀 수 없습니다.</p>
+    {{/if}}
+
+    <section>
+      <h2>소유자와 관리자</h2>
+      {{#if church.managers}}
+      <div class="wrap">
+        <table>
+          <thead><tr><th>이름</th><th>역할</th><th class="hide">전화번호</th><th></th></tr></thead>
+          <tbody>
+            {{#each church.managers}}
+            <tr>
+              <td class="nowrap"><a class="name" href="{{href}}">{{name}}</a></td>
+              <td><span class="tag {{role}}">{{roleLabel}}</span></td>
+              <td class="hide num nowrap">{{phone}}</td>
+              <td class="right">{{#if ownerHref}}<a class="btn" href="{{ownerHref}}">소유자로 변경</a>{{/if}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      {{/if}}
+      {{#if church.noManager}}<p class="muted">관리자가 없어 소유자를 바꿀 수 없습니다. 교회에서 먼저 관리자를 지정해야 합니다.</p>{{/if}}
+    </section>
+
+    <section>
+      <h2>교회 정보</h2>
+      <dl>
+        <dt>담임목사</dt><dd>{{#if church.pastor}}{{church.pastor}}{{else}}-{{/if}}</dd>
+        <dt>교단</dt><dd>{{#if church.denomination}}{{church.denomination}}{{else}}-{{/if}}</dd>
+        <dt>전화번호</dt><dd class="num">{{#if church.phone}}{{church.phone}}{{else}}-{{/if}}</dd>
+        <dt>주소</dt><dd>{{#if church.address}}{{church.address}}{{else}}-{{/if}}</dd>
+        <dt>만든 날</dt><dd class="num">{{church.createdAt}}</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2>변경 기록</h2>
+      {{#if church.logs}}
+      <div class="wrap">
+        <table>
+          <thead><tr><th>날짜</th><th>내용</th><th>사유</th></tr></thead>
+          <tbody>
+            {{#each church.logs}}
+            <tr><td class="num nowrap">{{createdAt}}</td><td>{{content}}</td><td>{{reason}}</td></tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p class="muted">아직 어드민에서 바꾼 내용이 없습니다.</p>
+      {{/if}}
+    </section>
+  </div>
+</dialog>
+{{/if}}
+
+{{#if owner}}
+<dialog data-back="{{back}}" aria-labelledby="modal-title">
+  <div class="mh">
+    <div>
+      <a class="back" href="{{owner.churchHref}}">← {{owner.churchName}}</a>
+      <h1 id="modal-title" tabindex="-1" {{#unless form.error}}autofocus{{/unless}}>{{owner.name}}님을 소유자로 바꿀까요?</h1>
+    </div>
+    <a class="x" href="{{back}}" aria-label="닫기">×</a>
+  </div>
+  <div class="mb">
+    <ul>
+      <li>{{owner.name}}님이 {{owner.churchName}}의 소유자가 됩니다.</li>
+      {{#if owner.currentName}}<li>지금 소유자인 {{owner.currentName}}님은 관리자가 됩니다.</li>{{/if}}
+    </ul>
+    <form method="post" action="{{form.action}}" novalidate>
+      <input type="hidden" name="to" value="{{owner.to}}">
+      <label>사유<input name="reason" maxlength="{{form.reasonMaxLength}}" autocomplete="off" value="{{form.reason}}" {{#if form.reasonInvalid}}aria-invalid="true" aria-describedby="form-error" autofocus{{/if}}></label>
+      {{#if form.error}}<p class="err" id="form-error" role="alert">{{form.error}}</p>{{/if}}
+      <div class="btns">
+        <button class="btn pri">소유자 변경</button>
+        <a class="btn" href="{{owner.churchHref}}">취소</a>
+      </div>
+    </form>
+  </div>
+</dialog>
+{{/if}}

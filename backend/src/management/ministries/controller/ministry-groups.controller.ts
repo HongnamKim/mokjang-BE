@@ -22,6 +22,7 @@ import { GetMinistryGroupDto } from '../dto/ministry-group/request/get-ministry-
 import { MinistryWriteGuard } from '../guard/ministry-write.guard';
 import { UpdateMinistryGroupStructureDto } from '../dto/ministry-group/request/update-ministry-group-structure.dto';
 import {
+  ApiGetAllMinistryGroups,
   ApiPatchMinistryGroupLeader,
   ApiPatchMinistryGroupName,
   ApiPatchMinistryGroupStructure,
@@ -50,6 +51,13 @@ export class MinistryGroupsController {
     @Query() dto: GetMinistryGroupDto,
   ) {
     return this.ministryGroupService.getMinistryGroups(church, dto);
+  }
+
+  @ApiGetAllMinistryGroups()
+  @Get('all')
+  @MinistryReadGuard()
+  getAllMinistryGroups(@RequestChurch() church: ChurchModel) {
+    return this.ministryGroupService.getAllMinistryGroups(church);
   }
 
   @Post()

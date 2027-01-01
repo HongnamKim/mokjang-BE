@@ -23,6 +23,7 @@ import { WorshipAttendanceModel } from '../../entity/worship-attendance.entity';
 import { WorshipGroupIdsVo } from '../../vo/worship-group-ids.vo';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { decrypt } from '../../../common/utils/encryption.util';
 
 @Injectable()
 export class WorshipEnrollmentDomainService
@@ -360,7 +361,7 @@ export class WorshipEnrollmentDomainService
       const member = new SimpleMemberDto(
         Number(r.member_id),
         r.member_name,
-        r.member_mobilePhone,
+        decrypt(r.member_mobilePhone),
         r.member_profileImageUrl,
         r.member_birth,
         r.member_isLunar,

@@ -10,7 +10,7 @@ import {
   createChurchWithOwner,
   createJoinRequest,
   createUser,
-  softDeleteUser,
+  withdrawUser,
 } from '../../support/fixtures';
 import { http } from '../../support/http';
 import { ChurchJoinRequestStatusEnum } from '../../../src/church-join/const/church-join-request-status.enum';
@@ -59,7 +59,7 @@ describeAccessPolicy('user 가입 신청 접근 정책', getCtx, [
  * [비즈니스 정책]
  * - 내(userId) 가입 신청을 상태와 관계없이 createdAt 내림차순(최신순)으로 최대 10건 돌려준다
  * - 각 신청에 교회 정보(name·phone·address·detailAddress)가 함께 담긴다
- * - 신청이 없으면 빈 배열. soft delete 된 사용자는 404(UserException.NOT_FOUND)
+ * - 신청이 없으면 빈 배열. 탈퇴한 사용자는 404(UserException.NOT_FOUND)
  *
  * [근거] src/user/controller/user.controller.ts(getMyJoinRequest), src/user/service/user.service.ts(getMyJoinRequest),
  *   src/church-join/church-join-domain/service/church-join-domain.service.ts(findMyChurchJoinRequest)
@@ -151,12 +151,12 @@ describe('GET /users/church/join-request', () => {
     expect(res.body).toEqual([]);
   });
 
-  // 검증: soft delete 된 사용자는 조회되지 않는다
-  // 준비: 사용자를 soft delete
+  // 검증: 탈퇴한 사용자는 조회되지 않는다
+  // 준비: 탈퇴한 사용자
   // 기대: 404, message UserException.NOT_FOUND
-  it('soft delete 된 사용자 → 404 UserException.NOT_FOUND', async () => {
+  it('탈퇴한 사용자 → 404 UserException.NOT_FOUND', async () => {
     const user = await createUser(getCtx().dataSource);
-    await softDeleteUser(getCtx().dataSource, user);
+    await withdrawUser(getCtx().dataSource, user);
 
     const res = await list(user.id);
 

@@ -3,8 +3,6 @@ export enum MemberSortColumn {
   OFFICER = 'officer',
   GROUP = 'group',
   BIRTH = 'birth', // 생년월일
-  MOBILE_PHONE = 'mobilePhone',
-  HOME_PHONE = 'homePhone',
   ADDRESS = 'address',
   SCHOOL = 'school',
   MARRIAGE = 'marriage',

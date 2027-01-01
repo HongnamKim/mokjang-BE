@@ -24,6 +24,7 @@ import {
 import { UserGuard } from '../guard/user.guard';
 import { User } from '../decorator/user.decorator';
 import { UserModel } from '../entity/user.entity';
+import { DeleteUserDto } from '../dto/request/delete-user.dto';
 import { UpdateUserInfoDto } from '../dto/request/update-user-info.dto';
 import { UpdateUserMobilePhoneDto } from '../dto/request/update-user-mobile-phone.dto';
 import { VerifyUserMobilePhoneDto } from '../dto/request/verify-user-mobile-phone.dto';
@@ -50,8 +51,8 @@ export class UserController {
   @ApiDeleteUser()
   @Delete()
   @UseGuards(AccessTokenGuard, UserGuard)
-  deleteUser(@User() user: UserModel) {
-    return this.userService.deleteUser(user);
+  deleteUser(@User() user: UserModel, @Body() dto: DeleteUserDto) {
+    return this.userService.deleteUser(user, dto);
   }
 
   @ApiOperation({ summary: '번호 수정을 위한 인증 요청' })

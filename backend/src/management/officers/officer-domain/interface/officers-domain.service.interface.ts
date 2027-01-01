@@ -14,6 +14,8 @@ export interface IOfficersDomainService {
     qr?: QueryRunner,
   ): Promise<OfficerModel[]>;
 
+  findAllOfficers(church: ChurchModel): Promise<OfficerModel[]>;
+
   findOfficerById(
     church: ChurchModel,
     officerId: number,

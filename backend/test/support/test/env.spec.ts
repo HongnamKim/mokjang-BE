@@ -5,10 +5,10 @@
 import { assertSafeTestDatabase } from '../env';
 
 describe('assertSafeTestDatabase', () => {
-  // 검증: 로컬 호스트 + test 가 들어간 DB 이름은 통과
+  // 검증: 로컬 호스트 + 테스트 전용 DB 이름은 통과
   // 준비: localhost URL
   // 기대: 예외 없음
-  it('localhost와 test가 들어간 DB 이름은 통과한다', () =>
+  it('localhost의 mokjang_test는 통과한다', () =>
     expect(() =>
       assertSafeTestDatabase('postgresql://u:p@localhost:5433/mokjang_test'),
     ).not.toThrow());
@@ -18,7 +18,7 @@ describe('assertSafeTestDatabase', () => {
   // 기대: 예외 없음
   it('127.0.0.1도 통과한다', () =>
     expect(() =>
-      assertSafeTestDatabase('postgresql://u:p@127.0.0.1:5433/x_test'),
+      assertSafeTestDatabase('postgresql://u:p@127.0.0.1:5433/mokjang_test'),
     ).not.toThrow());
 
   // 검증: 원격 호스트 차단
@@ -31,13 +31,16 @@ describe('assertSafeTestDatabase', () => {
       ),
     ).toThrow());
 
-  // 검증: DB 이름에 test 가 없으면 차단
-  // 준비: localhost 이지만 DB 이름이 mokjang-BE
+  // 검증: 테스트 전용 DB 이름과 정확히 같지 않으면 차단
+  // 준비: localhost 이지만 DB 이름이 개발 DB 이거나, 이름 일부에만 test 가 들어간 경우
   // 기대: 예외
-  it('DB 이름에 test가 없으면 중단한다', () =>
-    expect(() =>
-      assertSafeTestDatabase('postgresql://u:p@localhost:5432/mokjang-BE'),
-    ).toThrow());
+  it.each(['mokjang-BE', 'latest', 'contest', 'mokjang_test2'])(
+    'DB 이름이 %s면 중단한다',
+    (dbName) =>
+      expect(() =>
+        assertSafeTestDatabase(`postgresql://u:p@localhost:5433/${dbName}`),
+      ).toThrow(),
+  );
 
   // 검증: 값 없음 차단
   // 준비: undefined
@@ -70,7 +73,7 @@ describe('assertSafeTestDatabase', () => {
   // 기대: 예외
   it('postgres 스킴이 아니면 중단한다', () =>
     expect(() =>
-      assertSafeTestDatabase('socket://localhost/var/run/postgresql/x_test'),
+      assertSafeTestDatabase('socket://localhost/mokjang_test'),
     ).toThrow());
 
   // 검증: DB 이름이 없으면 차단

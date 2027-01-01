@@ -2,5 +2,6 @@
 /.todo/
 .env.test
 .env.dev
+.env.prod
 /backend/.env
 .DS_Store

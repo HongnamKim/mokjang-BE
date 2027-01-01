@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserModel } from '../../entity/user.entity';
-import { FindOptionsRelations, In, QueryRunner, UpdateResult } from 'typeorm';
+import {
+  DeleteResult,
+  FindOptionsRelations,
+  In,
+  QueryRunner,
+  UpdateResult,
+} from 'typeorm';
 import { CreateUserDto } from '../../dto/create-user.dto';
 import { IUserDomainService } from '../interface/user-domain.service.interface';
 import { ChurchModel } from '../../../churches/entity/church.entity';
@@ -21,6 +27,7 @@ import {
 import { UpdateUserInfoDto } from '../../dto/request/update-user-info.dto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { hashPhone } from '../../../common/utils/encryption.util';
 
 @Injectable()
 export class UserDomainService implements IUserDomainService {
@@ -165,6 +172,7 @@ export class UserDomainService implements IUserDomainService {
 
     return userRepository.save({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
     });
   }
 
@@ -233,7 +241,10 @@ export class UserDomainService implements IUserDomainService {
 
     const result = await repository.update(
       { id: user.id },
-      { mobilePhone: newMobilePhone },
+      {
+        mobilePhone: newMobilePhone,
+        mobilePhoneHash: hashPhone(newMobilePhone),
+      },
     );
 
     if (result.affected === 0) {
@@ -315,10 +326,11 @@ export class UserDomainService implements IUserDomainService {
     return result;
   }
 
-  async deleteUser(user: UserModel, qr?: QueryRunner): Promise<UpdateResult> {
+  // 교회 가입 정보, 기기, 가입 신청은 DB의 CASCADE로 함께 지워진다
+  async deleteUser(user: UserModel, qr?: QueryRunner): Promise<DeleteResult> {
     const repository = this.getUserRepository(qr);
 
-    const result = await repository.softDelete({ id: user.id });
+    const result = await repository.delete({ id: user.id });
 
     if (result.affected === 0) {
       throw new InternalServerErrorException(UserException.DELETE_ERROR);

@@ -37,5 +37,6 @@ import { CommonModule } from '../common/common.module';
     TrialChurchesService,
     ChurchesNotificationService,
   ],
+  exports: [ChurchesService],
 })
 export class ChurchesModule {}

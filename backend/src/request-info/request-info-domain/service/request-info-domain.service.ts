@@ -16,6 +16,7 @@ import {
 import { MemberModel } from '../../../members/entity/member.entity';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { hashPhone } from '../../../common/utils/encryption.util';
 
 @Injectable()
 export class RequestInfoDomainService implements IRequestInfoDomainService {
@@ -66,7 +67,7 @@ export class RequestInfoDomainService implements IRequestInfoDomainService {
       where: {
         churchId: church.id,
         name,
-        mobilePhone,
+        mobilePhoneHash: hashPhone(mobilePhone),
       },
     });
   }
@@ -125,6 +126,7 @@ export class RequestInfoDomainService implements IRequestInfoDomainService {
 
     return requestInfoRepository.save({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
       churchId: church.id,
       memberId: member.id,
       requestInfoExpiresAt: DateUtils.calculateExpiryDate(

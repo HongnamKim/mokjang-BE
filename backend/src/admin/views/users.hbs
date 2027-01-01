@@ -1,0 +1,60 @@
+<main>
+  <div class="head">
+    <div>
+      <h1>회원</h1>
+      <p class="muted num">{{#if keyword}}‘{{keyword}}’ 검색 결과{{else}}전체{{/if}} {{total}}명</p>
+    </div>
+    <form class="search" role="search" action="/admin/users">
+      <input name="keyword" value="{{keyword}}" placeholder="이름 또는 전체 전화번호" aria-label="이름 또는 전체 전화번호">
+      <button class="btn">검색</button>
+    </form>
+  </div>
+  <div class="wrap">
+    {{#if items}}
+    <table>
+      <thead><tr><th>이름</th><th>전화번호</th><th class="hide">소속 교회</th><th class="hide">역할</th><th class="hide">가입 경로</th><th class="hide">가입일</th></tr></thead>
+      <tbody>
+        {{#each items}}
+        <tr data-href="{{href}}">
+          <td class="nowrap"><a class="name" href="{{href}}">{{name}}</a></td>
+          <td class="num nowrap">{{phone}}</td>
+          <td class="hide">{{#if church}}{{church}}{{else}}-{{/if}}</td>
+          <td class="hide"><span class="tag {{role}}">{{roleLabel}}</span></td>
+          <td class="hide">{{provider}}</td>
+          <td class="hide num nowrap">{{createdAt}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{else}}
+    <div class="empty">이 이름이나 전화번호를 가진 회원이 없습니다.</div>
+    {{/if}}
+  </div>
+  {{#with pager}}
+  <div class="pager">
+    <span class="num">{{page}} / {{lastPage}}쪽</span>
+    <div>
+      {{#if prev}}<a class="btn" href="{{prev}}">이전</a>{{else}}<span class="btn off">이전</span>{{/if}}
+      {{#if next}}<a class="btn" href="{{next}}">다음</a>{{else}}<span class="btn off">다음</span>{{/if}}
+    </div>
+  </div>
+  {{/with}}
+</main>
+
+{{#if user}}
+<dialog data-back="{{back}}" aria-labelledby="modal-title">
+  <div class="mh">
+    <div><h1 id="modal-title" tabindex="-1" autofocus>{{user.name}}</h1></div>
+    <a class="x" href="{{back}}" aria-label="닫기">×</a>
+  </div>
+  <div class="mb">
+    <dl>
+      <dt>전화번호</dt><dd class="num">{{user.phone}}</dd>
+      <dt>소속 교회</dt><dd>{{#if user.church}}<a class="link" href="{{user.churchHref}}">{{user.church}}</a>{{else}}없음{{/if}}</dd>
+      <dt>역할</dt><dd><span class="tag {{user.role}}">{{user.roleLabel}}</span></dd>
+      <dt>가입 경로</dt><dd>{{user.provider}}</dd>
+      <dt>가입일</dt><dd class="num">{{user.createdAt}}</dd>
+    </dl>
+  </div>
+</dialog>
+{{/if}}

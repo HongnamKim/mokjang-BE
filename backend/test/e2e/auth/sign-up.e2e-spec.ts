@@ -10,6 +10,7 @@ import { describeAccessPolicy } from '../../support/access-policy';
 import { freezeTime } from '../../support/clock';
 import { createTempUser, createUser } from '../../support/fixtures';
 import { http } from '../../support/http';
+import { expectStoredPhone } from '../../support/stored-phone';
 import { parseSetCookies, tempCookie } from '../../support/tokens';
 import { AuthType } from '../../../src/auth/const/enum/auth-type.enum';
 import { TestEnvironment } from '../../../src/auth/const/enum/test-environment.enum';
@@ -491,7 +492,7 @@ describe('POST /auth/sign-in', () => {
 
   // 검증: 인증을 마친 임시 사용자가 동의하면 가입되고 로그인 쿠키가 발급된다
   // 준비: isVerified true 임시 사용자, privacyPolicyAgreed true
-  // 기대: 201 'sign-in success', User 1건(provider·providerId·name·mobilePhone = TempUser 값, mobilePhoneVerified true,
+  // 기대: 201 'sign-in success', User 1건(provider·providerId·name·mobilePhone = TempUser 값(DB 에는 암호문과 해시), mobilePhoneVerified true,
   //   privacyPolicyAgreed true, role none, hasUsedFreeTrial false), TempUser 행 삭제,
   //   access·refresh 쿠키(HttpOnly·Secure·SameSite=None·Path=/·Max-Age=14일(초)·Domain 없음, 값은 그 User 의 해당 타입 토큰),
   //   (Max-Age 14일·Domain 없음은 테스트의 NODE_ENV=development 기준. production 에서는 access 쿠키가 30분이고
@@ -518,6 +519,12 @@ describe('POST /auth/sign-in', () => {
       role: UserRole.NONE,
       hasUsedFreeTrial: false,
     });
+    await expectStoredPhone(
+      ctx.dataSource,
+      UserModel,
+      created.id,
+      MOBILE_PHONE,
+    );
     expect(await tempUsers().countBy({ id: temp.id })).toBe(0);
 
     const cookies = parseSetCookies(res);

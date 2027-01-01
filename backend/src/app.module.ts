@@ -91,6 +91,9 @@ import { MobileVerificationModule } from './mobile-verification/mobile-verificat
 import { CacheModule } from '@nestjs/cache-manager';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DeviceModel } from './notification/entity/device.entity';
+import { AdminModule } from './admin/admin.module';
+import { AdminLogModel } from './admin/entity/admin-log.entity';
+import { EncryptPersonalData1798848000000 } from './migrations/1798848000000-encrypt-personal-data';
 
 @Module({
   imports: [
@@ -109,6 +112,8 @@ import { DeviceModel } from './notification/entity/device.entity';
     }),
     ConfigModule.forRoot({
       isGlobal: true,
+      // 로컬은 .env.local, 배포 환경은 환경변수나 .env 를 읽는다
+      envFilePath: ['.env.local', '.env'],
       validationSchema: Joi.object({
         // 배포환경
         NODE_ENV: Joi.string().required(),
@@ -119,6 +124,8 @@ import { DeviceModel } from './notification/entity/device.entity';
         DB_USERNAME: Joi.string().required(),
         DB_PASSWORD: Joi.string().required(),
         DB_DATABASE: Joi.string().required(),
+        // 개인정보 암호화 키 (32바이트, base64)
+        ENCRYPTION_KEY: Joi.string().base64().length(44).required(),
         // 정보 요청
         DAILY_REQUEST_INFO_LIMITS: Joi.number().required(),
         DAILY_REQUEST_INFO_RETRY_LIMITS: Joi.number().required(),
@@ -154,9 +161,15 @@ import { DeviceModel } from './notification/entity/device.entity';
         NAVER_CLIENT_SECRET: Joi.string().required(),
         NAVER_CALLBACK_URL: Joi.string().required(),
         // 카카오 로그인
+        KAKAO_APP_ID: Joi.number().required(),
         KAKAO_CLIENT_ID: Joi.string().required(),
         KAKAO_CLIENT_SECRET: Joi.string().required(),
         KAKAO_CALLBACK_URL: Joi.string().required(),
+        // 애플 로그인
+        APPLE_CLIENT_ID: Joi.string().required(),
+        APPLE_TEAM_ID: Joi.string().required(),
+        APPLE_KEY_ID: Joi.string().required(),
+        APPLE_PRIVATE_KEY: Joi.string().required(),
       }),
     }),
     TypeOrmModule.forRootAsync({
@@ -234,7 +247,12 @@ import { DeviceModel } from './notification/entity/device.entity';
           WorshipTargetGroupModel,
           // 교회 일정표/이벤트
           ChurchEventModel,
+          // 어드민
+          AdminLogModel,
         ],
+        // 모든 환경에서 서버가 켜질 때, 동기화보다 먼저 한 번만 실행된다
+        migrations: [EncryptPersonalData1798848000000],
+        migrationsRun: true,
         // 개발 환경에서만 엔티티 기준 스키마 자동 동기화, 운영은 false
         synchronize:
           configService.get<string>(ENV_VARIABLE_KEY.NODE_ENV) ===
@@ -288,6 +306,7 @@ import { DeviceModel } from './notification/entity/device.entity';
     WorshipModule,
     CalendarModule,
     HomeModule,
+    AdminModule,
 
     ChurchesDomainModule,
     MembersDomainModule,

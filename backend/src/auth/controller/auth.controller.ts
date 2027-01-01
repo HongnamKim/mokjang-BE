@@ -28,6 +28,7 @@ import {
   JwtTemporalPayload,
 } from '../type/jwt';
 import { TokenService } from '../service/token.service';
+import { SocialTokenService } from '../service/social-token.service';
 import {
   OAuthLogin,
   OAuthRedirect,
@@ -61,6 +62,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly tokenService: TokenService,
+    private readonly socialTokenService: SocialTokenService,
     private readonly configService: ConfigService,
     private readonly authCookieHelper: AuthCookieHelper,
   ) {}
@@ -99,9 +101,12 @@ export class AuthController {
   @ApiMobileLoginAuth()
   @Post('mobile-login')
   async mobileLoginAuth(@Body() dto: MobileLoginDto) {
-    return this.authService.loginUser(
-      new OauthDto(dto.provider, dto.providerId),
+    const oauthDto = await this.socialTokenService.verify(
+      dto.provider,
+      dto.token,
     );
+
+    return this.authService.loginUser(oauthDto);
   }
 
   @Get('cookie-test')

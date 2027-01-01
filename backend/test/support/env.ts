@@ -5,6 +5,14 @@ import { DataSource } from 'typeorm';
 
 export const BACKEND_ROOT = join(__dirname, '..', '..');
 
+// app.module.ts 의 envFilePath 와 같은 목록
+export const APP_ENV_PATHS = ['.env.local', '.env'].map((file) =>
+  join(BACKEND_ROOT, file),
+);
+
+// 테이블을 지워도 되는 유일한 DB. 이름 일부만 비교하면 latest 같은 DB 도 통과한다
+const TEST_DB_NAME = 'mokjang_test';
+
 export function loadTestEnv(): void {
   const path = join(BACKEND_ROOT, '.env.test');
   if (!existsSync(path)) {
@@ -16,22 +24,20 @@ export function loadTestEnv(): void {
   const missingKeys = findMissingTestEnvKeys();
   if (missingKeys.length > 0) {
     throw new Error(
-      `backend/.env 의 키 중 .env.test 에 없는 것이 있어 중단합니다: ${missingKeys.join(', ')}`,
+      `backend/.env.local(.env) 의 키 중 .env.test 에 없는 것이 있어 중단합니다: ${missingKeys.join(', ')}`,
     );
   }
   dotenv.config({ path, override: true });
 }
 
-// backend/.env 에는 있는데 .env.test 에는 없는 키 이름 목록. .env 가 없으면 빈 배열.
+// 앱이 읽는 env 파일(.env.local, .env)에는 있는데 .env.test 에는 없는 키 이름 목록. 파일이 없으면 빈 배열.
 // 키 이름만 비교하고 값은 비교·출력하지 않는다.
 export function findMissingTestEnvKeys(): string[] {
-  const envPath = join(BACKEND_ROOT, '.env');
-  if (!existsSync(envPath)) {
-    return [];
-  }
-  const envKeys = Object.keys(dotenv.parse(readFileSync(envPath)));
+  const envKeys = APP_ENV_PATHS.filter((path) => existsSync(path)).flatMap(
+    (path) => Object.keys(dotenv.parse(readFileSync(path))),
+  );
   const testEnv = dotenv.parse(readFileSync(join(BACKEND_ROOT, '.env.test')));
-  return envKeys.filter((key) => !(key in testEnv));
+  return [...new Set(envKeys)].filter((key) => !(key in testEnv));
 }
 
 // 테스트는 테이블을 비우므로 로컬 테스트 DB 가 아니면 시작 전에 중단한다.
@@ -66,23 +72,23 @@ export function assertSafeTestDatabase(dbUrl: string | undefined): void {
       `테스트 DB 호스트가 localhost/127.0.0.1 이 아니라 중단합니다. (host: ${host})`,
     );
   }
-  if (!dbName.includes('test')) {
+  if (dbName !== TEST_DB_NAME) {
     throw new Error(
-      `테스트 DB 이름에 'test' 가 없어 중단합니다. (database: ${dbName})`,
+      `테스트 DB 이름이 ${TEST_DB_NAME} 이 아니라 중단합니다. (database: ${dbName})`,
     );
   }
 }
 
 // env 문자열이 아니라 실제로 접속한 DB 이름을 확인한다 (assertSafeTestDatabase 와 같은 규칙).
-// 스키마 삭제(synchronize(true))나 테스트 실행 전에 호출한다.
+// 테이블 삭제(dropDatabase)나 테스트 실행 전에 호출한다.
 export async function assertConnectedToTestDatabase(
   dataSource: DataSource,
 ): Promise<void> {
   const [{ current_database: dbName }]: { current_database: string }[] =
     await dataSource.query('SELECT current_database()');
-  if (!dbName.includes('test')) {
+  if (dbName !== TEST_DB_NAME) {
     throw new Error(
-      `접속한 DB 이름에 'test' 가 없어 중단합니다. (database: ${dbName})`,
+      `접속한 DB 이름이 ${TEST_DB_NAME} 이 아니라 중단합니다. (database: ${dbName})`,
     );
   }
 }

@@ -200,7 +200,7 @@ describe('PATCH /churches/:churchId', () => {
 /**
  * PATCH /churches/:churchId/join-code
  *
- * [접근 정책] ChurchWriteGuard (접근 정책 표 참고) + TransactionInterceptor
+ * [접근 정책] ChurchWriteGuard (접근 정책 표 참고)
  * [입력 검증] UpdateChurchJoinCodeDto — joinCode 는 문자열·비어 있지 않음·영문자와 숫자만(Matches)·6~20자(Length).
  *   검증 전에 대문자로 변환(Transform)한다
  * [비즈니스 정책]
@@ -296,7 +296,7 @@ describe('PATCH /churches/:churchId/join-code', () => {
 /**
  * PATCH /churches/:churchId/owner
  *
- * [접근 정책] ChurchWriteGuard (접근 정책 표 참고) + TransactionInterceptor
+ * [접근 정책] ChurchWriteGuard (접근 정책 표 참고)
  * [입력 검증] TransferOwnerDto — newOwnerChurchUserId 는 숫자(IsNumber)·1 이상. 전역 파이프의 타입 변환으로 "2" 같은 숫자 문자열도 숫자가 된다
  * [비즈니스 정책]
  * - 대상 ChurchUser 는 같은 교회에 있어야 한다(없으면 404)
@@ -495,7 +495,7 @@ describe('PATCH /churches/:churchId/refresh-member-count', () => {
 /**
  * DELETE /churches/:churchId
  *
- * [접근 정책] ChurchWriteGuard (접근 정책 표 참고) + TransactionInterceptor
+ * [접근 정책] ChurchWriteGuard (접근 정책 표 참고)
  * [입력 검증] 없음
  * [비즈니스 정책] 핸들러 본문이 주석 처리되어 아무 일도 하지 않는다(교회 삭제는 phone-verification 흐름으로 옮겨진 것으로 보인다)
  *

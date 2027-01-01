@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { TempUserModel } from '../../../src/auth/entity/temp-user.entity';
+import { hashPhone } from '../../../src/common/utils/encryption.util';
 import { UserRole } from '../../../src/user/const/user-role.enum';
 import { UserModel } from '../../../src/user/entity/user.entity';
 
@@ -12,11 +13,14 @@ export function createUser(
   overrides: Partial<UserModel> = {},
 ): Promise<UserModel> {
   const n = ++seq;
+  const mobilePhone =
+    overrides.mobilePhone ?? `010${String(n).padStart(8, '0')}`;
   return ds.getRepository(UserModel).save({
     provider: 'kakao',
     providerId: `provider-${n}`,
     name: '테스트사용자',
-    mobilePhone: `010${String(n).padStart(8, '0')}`,
+    mobilePhone,
+    mobilePhoneHash: hashPhone(mobilePhone),
     mobilePhoneVerified: true,
     privacyPolicyAgreed: true,
     role: UserRole.NONE,
@@ -36,10 +40,10 @@ export function createTempUser(
   });
 }
 
-// 회원 탈퇴와 같은 soft delete (deletedAt 설정)
-export async function softDeleteUser(
+// 회원 탈퇴와 같이 행을 완전히 삭제한다 (UserDomainService.deleteUser). 소유자는 탈퇴할 수 없고 교회가 참조해 삭제도 실패한다
+export async function withdrawUser(
   ds: DataSource,
   user: UserModel,
 ): Promise<void> {
-  await ds.getRepository(UserModel).softDelete(user.id);
+  await ds.getRepository(UserModel).delete(user.id);
 }

@@ -93,6 +93,20 @@ export class OfficersDomainService implements IOfficersDomainService {
     return new OfficerDomainPaginationResultDto(data, totalCount);*/
   }
 
+  async findAllOfficers(church: ChurchModel): Promise<OfficerModel[]> {
+    const officersRepository = this.getOfficersRepository();
+
+    return officersRepository.find({
+      where: {
+        churchId: church.id,
+      },
+      order: {
+        order: 'asc',
+        createdAt: 'asc',
+      },
+    });
+  }
+
   async findOfficerById(
     church: ChurchModel,
     officerId: number,

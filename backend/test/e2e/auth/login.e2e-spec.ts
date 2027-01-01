@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto';
 import { useTestApp } from '../../support/app';
 import { describeAccessPolicy } from '../../support/access-policy';
 import { eventually } from '../../support/eventually';
-import { createUser, softDeleteUser } from '../../support/fixtures';
+import { createUser, withdrawUser } from '../../support/fixtures';
 import { http } from '../../support/http';
 import {
   accessCookie,
@@ -83,7 +83,7 @@ describeAccessPolicy('auth 로그인·토큰 접근 정책', getCtx, [
  * - 기존 회원: 먼저 access·refresh·임시 쿠키를 모두 지운 뒤 access·refresh 쿠키를 발급하고 본문 'login success'
  * - 미가입: TempUser 를 만들고 임시(temporal) 쿠키를 발급
  * - loginOption=mobile: 쿠키 없이 토큰을 본문 JSON 으로 돌려준다
- * - 로그인 처리 뒤에 loginOption 을 검사하므로, 잘못된 옵션이면 400 이고 트랜잭션이 롤백돼 TempUser 가 남지 않는다
+ * - 로그인 처리 전에 loginOption 을 검사하므로, 잘못된 옵션이면 400 이고 TempUser 를 만들지 않는다
  *
  * [근거] src/auth/controller/auth.controller.ts(loginTestAuth), src/auth/service/auth.service.ts(loginUser),
  *   src/auth/helper/auth-cookie.helper.ts, src/auth/const/enum/login-option.enum.ts
@@ -163,10 +163,10 @@ describe('POST /auth/test/sign-in', () => {
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
-  // 검증: 허용되지 않은 loginOption 은 400 이고, 앞서 만든 TempUser 도 롤백된다
+  // 검증: 허용되지 않은 loginOption 은 로그인 처리 전에 400 으로 막힌다
   // 준비: 미가입 계정, loginOption=wrong
   // 기대: 400 INVALID_LOGIN_OPTION, TempUser 0행
-  it('loginOption=wrong → 400 INVALID_LOGIN_OPTION, TempUser 롤백', async () => {
+  it('loginOption=wrong → 400 INVALID_LOGIN_OPTION, TempUser 생성 안 됨', async () => {
     const res = await signIn({
       provider: 'kakao',
       providerId: 'new-provider',
@@ -191,32 +191,49 @@ describe('POST /auth/test/sign-in', () => {
 });
 
 /**
- * POST /auth/mobile-login  body { provider, providerId }
+ * POST /auth/mobile-login  body { provider, token }
  *
  * [접근 정책] 가드 없음
- * [입력 검증] provider·providerId 모두 필수 문자열(빈 문자열 거부), 정의되지 않은 필드 거부
+ * [입력 검증] provider 는 SsoEnum 값, token 은 빈 문자열이 아닌 문자열, 정의되지 않은 필드 거부
  * [비즈니스 정책]
+ * - 앱이 보낸 소셜 토큰을 제공사에 확인해 얻은 회원 번호(providerId)로만 로그인한다. 클라이언트가 providerId 를 직접 보낼 수 없다
  * - 기존 회원: access·refresh 토큰을 본문 JSON 으로 돌려주며 쿠키는 쓰지 않는다
  * - 미가입: 본문 { temporal } 토큰을 돌려주고 TempUser 를 만든다. 같은 계정으로 다시 요청하면 기존 TempUser 를 재사용한다(1행 유지)
- * - [확인 필요] OAuth 공급자 토큰 검증 없이 클라이언트가 보낸 providerId 를 그대로 신뢰한다 — providerId 를 아는 사람은 그 계정으로 로그인할 수 있다
+ * - 제공사가 토큰을 거부하면 401 TOKEN_INVALID, 로그인·TempUser 생성 없음
+ * - 제공사 응답은 카카오 하나로만 흉내 낸다. 제공사별 확인 방식은 social-token.service.spec.ts 가 다룬다
  *
  * [근거] src/auth/controller/auth.controller.ts(mobileLoginAuth), src/auth/dto/mobile-login.dto.ts,
- *   src/auth/service/auth.service.ts(loginUser·handleNewUser)
+ *   src/auth/service/social-token.service.ts(verify), src/auth/service/auth.service.ts(loginUser·handleNewUser)
  */
 describe('POST /auth/mobile-login', () => {
+  const KAKAO_ID = 12345;
+  let fetchMock: jest.SpyInstance;
+
+  // 실제 카카오로 요청이 나가지 않도록 항상 가짜 응답을 준다 (기본값: 우리 앱에서 발급된 유효한 토큰)
+  beforeEach(() => {
+    fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async () =>
+      Response.json({
+        id: KAKAO_ID,
+        app_id: Number(env(ENV_VARIABLE_KEY.KAKAO_APP_ID)),
+      }),
+    );
+  });
+  afterEach(() => fetchMock.mockRestore());
+
   const login = (body: object) =>
     http(getCtx()).post('/auth/mobile-login', body);
 
-  // 검증: 가입된 회원은 토큰 2개를 본문으로 받는다
-  // 준비: 회원 1명
-  // 기대: 201, 본문 { accessToken, refreshToken }(디코드 id = user.id, type ACCESS·REFRESH), Set-Cookie 없음
+  // 검증: 가입된 회원은 토큰 2개를 본문으로 받고, 앱이 보낸 토큰이 카카오 확인에 쓰인다
+  // 준비: 카카오 회원 번호가 KAKAO_ID 인 회원 1명
+  // 기대: 201, 본문 { accessToken, refreshToken }(디코드 id = user.id, type ACCESS·REFRESH), Set-Cookie 없음,
+  //   카카오 요청 1회(Authorization: Bearer 앱이 보낸 토큰)
   it('기존 회원 → 201 { accessToken, refreshToken }, Set-Cookie 없음', async () => {
-    const user = await createUser(getCtx().dataSource);
-
-    const res = await login({
-      provider: user.provider,
-      providerId: user.providerId,
+    const user = await createUser(getCtx().dataSource, {
+      provider: 'kakao',
+      providerId: String(KAKAO_ID),
     });
+
+    const res = await login({ provider: 'kakao', token: 'kakao-token' });
 
     expect(res.status).toBe(201);
     expect(decode(res.body.accessToken)).toMatchObject({
@@ -228,13 +245,17 @@ describe('POST /auth/mobile-login', () => {
       type: AuthType.REFRESH,
     });
     expect(res.headers['set-cookie']).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      Authorization: 'Bearer kakao-token',
+    });
   });
 
   // 검증: 가입하지 않은 계정은 임시 토큰과 TempUser 를 받고, 반복 요청해도 TempUser 는 늘지 않는다
   // 준비: 회원·TempUser 없음, 같은 body 를 두 번 요청
-  // 기대: 두 번 모두 201 { temporal }(디코드 type TEMP, id = TempUser.id), TempUser 1행
+  // 기대: 두 번 모두 201 { temporal }(디코드 type TEMP, id = TempUser.id), TempUser 1행(카카오가 준 회원 번호)
   it('미가입 → { temporal }, 같은 요청 반복해도 TempUser 1행', async () => {
-    const body = { provider: 'kakao', providerId: 'new-provider' };
+    const body = { provider: 'kakao', token: 'kakao-token' };
 
     const first = await login(body);
     const second = await login(body);
@@ -243,7 +264,10 @@ describe('POST /auth/mobile-login', () => {
     expect(second.status).toBe(201);
     const rows = await tempUsers().find();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject(body);
+    expect(rows[0]).toMatchObject({
+      provider: 'kakao',
+      providerId: String(KAKAO_ID),
+    });
     for (const res of [first, second]) {
       expect(decode(res.body.temporal)).toMatchObject({
         id: rows[0].id,
@@ -252,23 +276,41 @@ describe('POST /auth/mobile-login', () => {
     }
   });
 
-  // 검증: provider 가 없으면 DTO 검증에서 막힌다
-  // 준비: providerId 만 보냄
-  // 기대: 400, TempUser 0행
-  it('provider 누락 → 400', async () => {
-    const res = await login({ providerId: 'p-1' });
+  // 검증: 카카오가 거부한 토큰으로는 로그인할 수 없다
+  // 준비: 카카오 회원 1명, 카카오 응답 401
+  // 기대: 401 TOKEN_INVALID, 본문에 토큰 없음, TempUser 0행
+  it('제공사가 거부한 토큰 → 401 TOKEN_INVALID', async () => {
+    await createUser(getCtx().dataSource, {
+      provider: 'kakao',
+      providerId: String(KAKAO_ID),
+    });
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
 
-    expect(res.status).toBe(400);
+    const res = await login({ provider: 'kakao', token: 'bad-token' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe(AuthException.TOKEN_INVALID);
+    expect(res.body).not.toHaveProperty('accessToken');
     expect(await tempUsers().count()).toBe(0);
   });
 
-  // 검증: providerId 가 빈 문자열이면 막힌다
-  // 준비: providerId ''
-  // 기대: 400, TempUser 0행
-  it("providerId '' → 400", async () => {
-    const res = await login({ provider: 'kakao', providerId: '' });
+  // 검증: 형식이 맞지 않는 요청은 카카오에 확인하기 전에 막힌다
+  // 준비: provider 누락, SsoEnum 에 없는 provider, 빈 token, 예전 방식(providerId 직접 전송), 올바른 요청에 providerId 추가
+  // 기대: 400, 카카오 요청 0회, TempUser 0행
+  it.each([
+    ['provider 누락', { token: 'kakao-token' }],
+    ['없는 provider', { provider: 'facebook', token: 'kakao-token' }],
+    ["token ''", { provider: 'kakao', token: '' }],
+    ['예전 방식 providerId', { provider: 'kakao', providerId: 'p-1' }],
+    [
+      'token 과 providerId 함께',
+      { provider: 'kakao', token: 'kakao-token', providerId: 'p-1' },
+    ],
+  ])('%s → 400', async (_title, body) => {
+    const res = await login(body);
 
     expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(await tempUsers().count()).toBe(0);
   });
 });
@@ -303,7 +345,7 @@ describe('GET /auth/cookie-test', () => {
  * [입력 검증] 없음
  * [비즈니스 정책]
  * - refresh 토큰의 id 로 새 access 토큰만 발급해 access 쿠키로 내려준다. refresh 쿠키는 다시 발급하지 않는다
- * - 사용자 존재는 확인하지 않는다: soft delete 된 사용자의 refresh 토큰으로도 발급된다
+ * - 사용자 존재는 확인하지 않는다: 탈퇴해 행이 없는 사용자의 refresh 토큰으로도 발급된다
  *   [확인 필요] 사용자 존재 확인 없음 — 탈퇴한 사용자도 refresh 토큰 만료 전까지 access 토큰을 계속 받는다
  *
  * [근거] src/auth/controller/auth.controller.ts(rotateToken), src/auth/service/token.service.ts(rotateToken),
@@ -332,12 +374,12 @@ describe('POST /auth/token/rotate', () => {
     expect(cookies[env(ENV_VARIABLE_KEY.REFRESH_TOKEN_KEY)]).toBeUndefined();
   });
 
-  // 검증: 탈퇴(soft delete)한 사용자의 refresh 토큰으로도 access 토큰이 발급된다
-  // 준비: 회원 1명 soft delete, 그 회원의 refresh 쿠키
+  // 검증: 탈퇴한 사용자의 refresh 토큰으로도 access 토큰이 발급된다
+  // 준비: 탈퇴한 회원의 refresh 쿠키
   // 기대: 201, access 쿠키 발급(디코드 id = user.id)
-  it('soft delete 된 사용자의 refresh 토큰 → 201 발급됨 [확인 필요]', async () => {
+  it('탈퇴한 사용자의 refresh 토큰 → 201 발급됨 [확인 필요]', async () => {
     const user = await createUser(getCtx().dataSource);
-    await softDeleteUser(getCtx().dataSource, user);
+    await withdrawUser(getCtx().dataSource, user);
 
     const res = await rotate(user.id);
 
@@ -439,11 +481,11 @@ describe('POST /auth/logout', () => {
   });
 
   // 검증: 탈퇴한 사용자는 access 토큰이 유효해도 로그아웃 처리에서 404 가 난다 (쿠키 삭제도 일어나지 않는다)
-  // 준비: 회원 soft delete, 그 회원의 access 쿠키
+  // 준비: 탈퇴한 회원의 access 쿠키
   // 기대: 404 '유저 정보 없음'(상수 없이 문자열로 던짐), Set-Cookie 없음
-  it('soft delete 된 사용자 → 404 유저 정보 없음', async () => {
+  it('탈퇴한 사용자 → 404 유저 정보 없음', async () => {
     const user = await createUser(getCtx().dataSource);
-    await softDeleteUser(getCtx().dataSource, user);
+    await withdrawUser(getCtx().dataSource, user);
 
     const res = await logout(user.id);
 

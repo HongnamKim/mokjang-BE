@@ -32,7 +32,7 @@ import {
   createManager,
   createTempUser,
   createUser,
-  softDeleteUser,
+  withdrawUser,
 } from './fixtures';
 import { http } from './http';
 import { signToken } from './tokens';
@@ -247,17 +247,17 @@ const CASES: Record<GuardKind, PolicyCase[]> = {
   temporal: tokenCases('temporal'),
   refresh: tokenCases('refresh'),
   user: [
-    // 검증: 토큰은 유효해도 사용자가 탈퇴(soft delete)했으면 막힌다 (UserDomainService.findUserWithChurchUserById)
-    // 준비: 기본 장면의 행위자를 soft delete, 그 행위자의 유효한 토큰
+    // 검증: 토큰은 유효해도 사용자가 탈퇴해 행이 없으면 막힌다 (UserDomainService.findUserWithChurchUserById)
+    // 준비: 탈퇴한 사용자의 유효한 토큰
     // 기대: 404 UserException.NOT_FOUND
     {
-      title: '[user] 탈퇴(soft delete)한 사용자의 유효한 토큰 → 404 NOT_FOUND',
+      title: '[user] 탈퇴한 사용자의 유효한 토큰 → 404 NOT_FOUND',
       status: 404,
       message: UserException.NOT_FOUND,
       arrange: async (s) => {
-        // UserGuard 는 access 토큰 뒤에 오므로 행위자는 임시 사용자가 아니라 사용자다
-        await softDeleteUser(s.ctx.dataSource, s.actor as UserModel);
-        return {};
+        const user = await createUser(s.ctx.dataSource);
+        await withdrawUser(s.ctx.dataSource, user);
+        return { actorId: user.id };
       },
     },
   ],

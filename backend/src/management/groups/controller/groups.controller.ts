@@ -20,6 +20,7 @@ import { TransactionInterceptor } from '../../../common/interceptor/transaction.
 import { QueryRunner } from '../../../common/decorator/query-runner.decorator';
 import {
   ApiDeleteGroup,
+  ApiGetAllGroups,
   ApiGetGroupById,
   ApiGetGroups,
   ApiGetUnassignedMembers,
@@ -56,6 +57,13 @@ export class GroupsController {
     @Query() dto: GetGroupDto,
   ) {
     return this.groupsService.getGroups(church, dto);
+  }
+
+  @ApiGetAllGroups()
+  @Get('all')
+  @GroupReadGuard()
+  getAllGroups(@RequestChurch() church: ChurchModel) {
+    return this.groupsService.getAllGroups(church);
   }
 
   @ApiPostGroups()

@@ -14,17 +14,21 @@ import { MessageService } from '../../../src/common/service/message.service';
 import { DomainAction } from '../../../src/permission/const/domain-action.enum';
 import { DomainType } from '../../../src/permission/const/domain-type.enum';
 import { PermissionUnitModel } from '../../../src/permission/entity/permission-unit.entity';
+import { hashPhone } from '../../../src/common/utils/encryption.util';
 import { UserModel } from '../../../src/user/entity/user.entity';
 
 const getCtx = useTestApp();
 
 function insertUser() {
-  return getCtx().dataSource.getRepository(UserModel).save({
-    provider: 'kakao',
-    providerId: '1',
-    name: '사용자',
-    mobilePhone: '01012345678',
-  });
+  return getCtx()
+    .dataSource.getRepository(UserModel)
+    .save({
+      provider: 'kakao',
+      providerId: '1',
+      name: '사용자',
+      mobilePhone: '01012345678',
+      mobilePhoneHash: hashPhone('01012345678'),
+    });
 }
 
 /**
@@ -34,7 +38,7 @@ function insertUser() {
  * - 테스트 앱은 main.ts 와 같은 configureApp(cookie-parser, body-parser 20MB, ValidationPipe+XssSanitizerPipe, TypeOrmExceptionFilter)을 쓴다
  * - 요청 횟수 제한(ThrottlerGuard)은 skipIf 로 끄고, 부팅 후 등록된 크론은 모두 멈춘다
  * - 문자 클라이언트(COOLSMS_CLIENT)는 FakeSmsClient 로 바꾼다
- * - 매 테스트 직전 permission_unit 을 뺀 모든 테이블을 비우고 ID 를 초기화하며 캐시를 비운다
+ * - 매 테스트 직전 permission_unit·migrations 를 뺀 모든 테이블을 비우고 ID 를 초기화하며 캐시를 비운다
  *
  * [근거] test/support/app.ts, src/app.setup.ts, src/main.ts, src/app.module.ts, src/app.service.ts
  */
@@ -50,20 +54,29 @@ describe('테스트 앱 하네스', () => {
   });
 
   // 검증: 전역 ValidationPipe 의 forbidNonWhitelisted 가 적용된다
-  // 준비: POST /auth/mobile-login 본문에 정의되지 않은 필드 extra
-  // 기대: 400, message 에 'property extra should not exist', 임시 사용자 행 생성 없음
+  // 준비: POST /auth/mobile-login 본문에 정의되지 않은 필드 extra. 파이프가 깨져도 실제 카카오로 요청이 나가지 않게 fetch 를 막는다
+  // 기대: 400, message 에 'property extra should not exist', 카카오 요청 0회, 임시 사용자 행 생성 없음
   it('ValidationPipe의 정의되지 않은 필드 거부가 적용된다', async () => {
-    const res = await http(getCtx()).post('/auth/mobile-login', {
-      provider: 'kakao',
-      providerId: '1',
-      extra: 1,
-    });
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(new Error('테스트에서 외부 요청 금지'));
 
-    expect(res.status).toBe(400);
-    expect(res.body.message).toContain('property extra should not exist');
-    expect(await getCtx().dataSource.getRepository(TempUserModel).count()).toBe(
-      0,
-    );
+    try {
+      const res = await http(getCtx()).post('/auth/mobile-login', {
+        provider: 'kakao',
+        token: 'kakao-token',
+        extra: 1,
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toContain('property extra should not exist');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(
+        await getCtx().dataSource.getRepository(TempUserModel).count(),
+      ).toBe(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   // 검증: 요청 횟수 제한(ThrottlerModule: 1초 10회)이 테스트 앱에서는 꺼져 있다
@@ -91,10 +104,11 @@ describe('테스트 앱 하네스', () => {
     expect(activeNames).toEqual([]);
   });
 
-  // 검증: resetState 는 permission_unit 만 남기고 모든 테이블을 비우고 ID 를 초기화한다
+  // 검증: resetState 는 permission_unit 과 migrations 만 남기고 모든 테이블을 비우고 ID 를 초기화한다
   // 준비: 사용자 1명 삽입
-  // 기대: resetState 후 사용자 0행, permission_unit 은 부팅 시드 수(도메인 × 액션) 그대로, 다음 삽입 사용자 id 1
-  it('resetState는 permission_unit만 남기고 비운다', async () => {
+  // 기대: resetState 후 사용자 0행, permission_unit 은 부팅 시드 수(도메인 × 액션) 그대로,
+  //   migrations 는 실행 기록 그대로(비우면 다음 테스트 파일이 켜질 때 마이그레이션이 다시 실행된다), 다음 삽입 사용자 id 1
+  it('resetState는 permission_unit·migrations만 남기고 비운다', async () => {
     await insertUser();
 
     await resetState(getCtx());
@@ -103,6 +117,9 @@ describe('테스트 앱 하네스', () => {
     expect(await dataSource.getRepository(UserModel).count()).toBe(0);
     expect(await dataSource.getRepository(PermissionUnitModel).count()).toBe(
       Object.values(DomainType).length * Object.values(DomainAction).length,
+    );
+    expect(await dataSource.query('SELECT name FROM migrations')).toHaveLength(
+      dataSource.migrations.length,
     );
     expect((await insertUser()).id).toBe(1);
   });
@@ -120,13 +137,12 @@ describe('테스트 앱 하네스', () => {
     expect(await cache.get('k')).toBeUndefined();
   });
 
-  // 검증: TransactionInterceptor 를 거치는 요청은 응답이 오기 전에 커밋이 끝나 있다
-  //   - 라우트: DELETE /users. PATCH /users 는 TransactionInterceptor 를 쓰지 않아서(UserController.patchUser)
-  //     @UseTransaction()(= UseInterceptors(TransactionInterceptor))이 붙은 라우트 중 픽스처 없이 사용자 1명으로 결과를 확인할 수 있는 이 라우트를 쓴다
-  //   - 교회에 속하지 않은 사용자는 qr 로 soft delete 만 하므로, 커밋 전이면 다른 커넥션에서 deletedAt 이 보이지 않는다
-  //   - COMMIT 을 200ms 늦춘다: 늦추지 않으면 커밋을 기다리지 않던 예전 인터셉터(tap)에서도 COMMIT 이 응답보다 먼저 DB 에 도착해 통과해 버린다
+  // 검증: @Transactional 서비스를 거치는 요청은 응답이 오기 전에 커밋이 끝나 있다
+  //   - 라우트: DELETE /users. 픽스처 없이 사용자 1명으로 결과를 확인할 수 있어서 쓴다
+  //   - 커밋 전이면 다른 커넥션에서 아직 사용자 행이 보인다
+  //   - COMMIT 을 200ms 늦춘다: 늦추지 않으면 커밋을 기다리지 않고 응답해도 COMMIT 이 먼저 DB 에 도착해 통과해 버린다
   // 준비: 교회에 속하지 않은 사용자 1명, 이 요청 동안만 commitTransaction 200ms 지연
-  // 기대: 200, success true, 응답 직후 다른 커넥션(dataSource) 조회에서 deletedAt 이 채워져 있다
+  // 기대: 200, success true, 커밋 1회(트랜잭션 없이 자동 커밋된 것이 아님), 응답 직후 다른 커넥션(dataSource) 조회에서 사용자 행이 없다
   it('응답 직후 DB에 커밋 결과가 보인다', async () => {
     const user = await insertUser();
     const commit = PostgresQueryRunner.prototype.commitTransaction;
@@ -144,10 +160,11 @@ describe('테스트 앱 하네스', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      const saved = await getCtx()
+      expect(delayedCommit).toHaveBeenCalledTimes(1);
+      const exists = await getCtx()
         .dataSource.getRepository(UserModel)
-        .findOne({ where: { id: user.id }, withDeleted: true });
-      expect(saved?.deletedAt).toBeInstanceOf(Date);
+        .exists({ where: { id: user.id }, withDeleted: true });
+      expect(exists).toBe(false);
     } finally {
       delayedCommit.mockRestore();
     }

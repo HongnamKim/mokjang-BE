@@ -111,13 +111,17 @@ export async function closeTestApp(ctx: TestContext): Promise<void> {
   await ctx.app.close();
 }
 
-// permission_unit(부팅 시드)만 남기고 모든 테이블을 비우고 ID 를 초기화한다. 캐시·가짜 문자 기록·시각 고정도 되돌린다.
+// permission_unit(부팅 시드)과 migrations(실행 기록)만 남기고 모든 테이블을 비우고 ID 를 초기화한다. 캐시·가짜 문자 기록·시각 고정도 되돌린다.
 export async function resetState(ctx: TestContext): Promise<void> {
   jest.useRealTimers();
 
-  const keep = ctx.dataSource.getMetadata(PermissionUnitModel).tableName;
+  // migrations 를 비우면 다음 테스트 파일이 켜질 때 마이그레이션이 다시 실행된다
+  const keep = [
+    ctx.dataSource.getMetadata(PermissionUnitModel).tableName,
+    'migrations',
+  ];
   const tables: { tablename: string }[] = await ctx.dataSource.query(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> $1`,
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> ALL($1)`,
     [keep],
   );
   await ctx.dataSource.query(

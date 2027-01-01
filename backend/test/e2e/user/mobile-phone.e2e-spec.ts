@@ -10,6 +10,7 @@ import { describeAccessPolicy } from '../../support/access-policy';
 import { freezeTime } from '../../support/clock';
 import { createMobileVerification, createUser } from '../../support/fixtures';
 import { http } from '../../support/http';
+import { expectStoredPhone } from '../../support/stored-phone';
 import { VerificationType } from '../../../src/mobile-verification/const/verification-type.enum';
 import {
   MAX_VERIFICATION_REQUEST,
@@ -50,7 +51,7 @@ const verificationVariable = (message: unknown) =>
  * 휴대폰 번호 변경 인증 엔드포인트 접근 정책
  *
  * [접근 정책] 두 엔드포인트 모두 AccessTokenGuard → UserGuard
- *   (UserGuard 는 토큰의 사용자 id 로 사용자를 조회하며, 없거나 soft delete 된 사용자는 404)
+ *   (UserGuard 는 토큰의 사용자 id 로 사용자를 조회하며, 없거나 탈퇴한 사용자는 404)
  *
  * [근거] src/user/controller/user.controller.ts, src/auth/guard/jwt.guard.ts, src/user/guard/user.guard.ts
  */
@@ -339,7 +340,8 @@ describe('POST /users/verification/verify', () => {
 
   // 검증: 코드가 일치하면 번호가 바뀐다
   // 준비: 요청 행(코드 CODE)
-  // 기대: 201 data.mobilePhone 새 번호, 요청 행 isVerified true·attemptCount 1, users.mobilePhone 새 번호, mobilePhoneVerified 그대로
+  // 기대: 201 data.mobilePhone 새 번호, 요청 행 isVerified true·attemptCount 1, users.mobilePhone 새 번호(DB 에는 암호문과 새 번호의 해시),
+  //   mobilePhoneVerified 그대로
   it('코드 일치 → 201, 번호 변경, isVerified true', async () => {
     const { user, verification } = await requested();
 
@@ -355,6 +357,12 @@ describe('POST /users/verification/verify', () => {
       mobilePhone: NEW_MOBILE_PHONE,
       mobilePhoneVerified: user.mobilePhoneVerified,
     });
+    await expectStoredPhone(
+      getCtx().dataSource,
+      UserModel,
+      user.id,
+      NEW_MOBILE_PHONE,
+    );
   });
 
   // 검증: 코드가 틀리면 409 이고 시도 횟수 증가가 롤백되지 않고 남는다
