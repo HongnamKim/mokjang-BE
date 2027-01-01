@@ -28,6 +28,7 @@ import {
 import { GetChurchUsersDto } from '../../dto/request/get-church-users.dto';
 import { ChurchUserOrder } from '../../const/church-user-order.enum';
 import { ChurchUserException } from '../../exception/church-user.exception';
+import { PermissionScopeModel } from '../../../permission/entity/permission-scope.entity';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
@@ -370,6 +371,7 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
         memberId: null,
         permissionTemplateId: null,
         role: ChurchUserRole.NONE,
+        isPermissionActive: false,
         leftAt: new Date(),
       },
     );
@@ -377,6 +379,10 @@ export class ChurchUserDomainService implements IChurchUserDomainService {
     if (result.affected === 0) {
       throw new InternalServerErrorException(ChurchUserException.DELETE_ERROR);
     }
+
+    await (qr ? qr.manager : this.txHost.tx)
+      .getRepository(PermissionScopeModel)
+      .softDelete({ churchUserId: churchUser.id });
 
     return result;
   }

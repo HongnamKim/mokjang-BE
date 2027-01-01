@@ -93,7 +93,8 @@ export class UserService {
         dto.mobilePhone,
       );
 
-    if (dto.isTest) {
+    // 운영에서는 isTest 여도 인증번호를 응답에 싣지 않고 문자로 보낸다
+    if (dto.isTest && process.env.NODE_ENV !== 'production') {
       return verification.verificationCode;
     }
 

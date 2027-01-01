@@ -222,6 +222,7 @@ export class ChurchJoinRequestsDomainService
       },
       select: {
         church: {
+          id: true,
           name: true,
           phone: true,
           address: true,
@@ -252,6 +253,7 @@ export class ChurchJoinRequestsDomainService
       },
       select: {
         church: {
+          id: true,
           name: true,
           phone: true,
           address: true,

@@ -189,9 +189,9 @@ describe('GET /users', () => {
  * PATCH /users  (body { name })
  *
  * [접근 정책] AccessTokenGuard → UserGuard (위 접근 정책 표 참고)
- * [입력 검증] name 은 문자열 필수. 정의되지 않은 필드는 400(forbidNonWhitelisted). 빈 문자열은 IsString 만 걸려 허용된다
+ * [입력 검증] name 은 문자열 필수. 정의되지 않은 필드는 400(forbidNonWhitelisted). 빈 문자열도 400
  * [비즈니스 정책] name 만 수정한다. 응답은 { data: 수정 후 사용자(소속 교회 정보 포함), timestamp }.
- *   이 라우트에는 TransactionInterceptor 가 없다
+ *   수정이 한 건이라 트랜잭션 없이 실행한다
  *
  * [근거] src/user/controller/user.controller.ts(patchUser), src/user/dto/request/update-user-info.dto.ts,
  *   src/user/service/user.service.ts(updateUserInfo), src/user/dto/response/patch-user-response.dto.ts
@@ -216,18 +216,16 @@ describe('PATCH /users', () => {
     expect(saved.mobilePhone).toBe(user.mobilePhone);
   });
 
-  // 검증: 빈 문자열 이름도 허용된다
+  // 검증: 이름을 빈 문자열로 바꿀 수 없다
   // 준비: 사용자 1명
-  // 기대: 200, DB name ''
-  //   [확인 필요] 이름을 빈 문자열로 바꿀 수 있다 — 길이 검증(IsNotEmpty 등)이 없다
-  it("name '' → 200 (허용), DB 에 빈 문자열 저장", async () => {
+  // 기대: 400, DB name 그대로
+  it("name '' → 400", async () => {
     const user = await createUser(getCtx().dataSource);
 
     const res = await patch(user.id, { name: '' });
 
-    expect(res.status).toBe(200);
-    expect(res.body.data.name).toBe('');
-    expect((await findUser(user.id)).name).toBe('');
+    expect(res.status).toBe(400);
+    expect((await findUser(user.id)).name).toBe(user.name);
   });
 
   // 검증: name 누락
@@ -498,8 +496,8 @@ describe('DELETE /users', () => {
  * [접근 정책] AccessTokenGuard → UserGuard (위 접근 정책 표 참고)
  * [입력 검증] 없음
  * [비즈니스 정책] (UserService.leaveChurch 의 @Transactional 안에서 실행)
- * - 현재 소속(leftAt 없음)인 ChurchUser 를 찾아 leftAt 설정·role none·memberId·permissionTemplateId null 로 바꾸고,
- *   User.role 을 none 으로 바꾼다. isPermissionActive·PermissionScope 는 건드리지 않는다
+ * - 현재 소속(leftAt 없음)인 ChurchUser 를 찾아 leftAt 설정·role none·memberId·permissionTemplateId null·isPermissionActive false 로 바꾸고,
+ *   그 ChurchUser 의 PermissionScope 를 soft delete 하고, User.role 을 none 으로 바꾼다
  * - 소유자는 탈퇴할 수 없다 → 409 ChurchUserException.OWNER_CANNOT_LEAVE
  * - 소속 교회가 없으면 404 ChurchUserException.NOT_FOUND
  *
@@ -511,11 +509,10 @@ describe('PATCH /users/church/leave', () => {
     http(getCtx()).patch('/users/church/leave', undefined, { as: userId });
 
   // 검증: 관리자가 교회를 탈퇴한다
-  // 준비: 교회 + 권한 템플릿 배정·권한 범위(전체 그룹) 1건이 있는 관리자 (권한 활성)
-  // 기대: 200 { success: true }, ChurchUser leftAt 설정·role none·memberId null·permissionTemplateId null,
-  //   User.role none·deletedAt null, isPermissionActive 그대로(true), PermissionScope 행 그대로
-  //   [확인 필요] 탈퇴 뒤에도 isPermissionActive 가 true 로 남고 PermissionScope 가 정리되지 않는다
-  it('관리자 → 200, ChurchUser 정리·User.role none, 권한 활성·범위는 그대로', async () => {
+  // 준비: 교회 + 권한 템플릿 배정·권한 범위(전체 그룹) 1건이 있는 관리자 (권한 활성), 같은 교회에 권한 범위 1건이 있는 다른 관리자
+  // 기대: 200 { success: true }, ChurchUser leftAt 설정·role none·memberId null·permissionTemplateId null·isPermissionActive false,
+  //   User.role none·deletedAt null, 탈퇴한 관리자의 PermissionScope 만 삭제
+  it('관리자 → 200, ChurchUser·권한 범위 정리, User.role none', async () => {
     const { church } = await createChurchWithOwner(getCtx().dataSource);
     const { user, churchUser } = await createManager(
       getCtx().dataSource,
@@ -524,6 +521,11 @@ describe('PATCH /users/church/leave', () => {
     );
     const scopes = getCtx().dataSource.getRepository(PermissionScopeModel);
     await scopes.save({ churchUserId: churchUser.id, isAllGroups: true });
+    const { churchUser: otherChurchUser } = await createManager(
+      getCtx().dataSource,
+      church,
+    );
+    await scopes.save({ churchUserId: otherChurchUser.id, isAllGroups: true });
 
     const res = await leave(user.id);
 
@@ -536,12 +538,13 @@ describe('PATCH /users/church/leave', () => {
       role: ChurchUserRole.NONE,
       memberId: null,
       permissionTemplateId: null,
-      isPermissionActive: true,
+      isPermissionActive: false,
     });
     const savedUser = await findUser(user.id);
     expect(savedUser.role).toBe(UserRole.NONE);
     expect(savedUser.deletedAt).toBeNull();
-    expect(await scopes.countBy({ churchUserId: churchUser.id })).toBe(1);
+    expect(await scopes.countBy({ churchUserId: churchUser.id })).toBe(0);
+    expect(await scopes.countBy({ churchUserId: otherChurchUser.id })).toBe(1);
   });
 
   // 검증: 소유자는 교회를 탈퇴할 수 없다

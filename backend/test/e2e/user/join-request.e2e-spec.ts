@@ -123,8 +123,7 @@ describe('GET /users/church/join-request', () => {
 
   // 검증: 응답의 church 객체에 담기는 필드
   // 준비: 교회 1곳, 대기 신청 1건
-  // 기대: church 키가 name·phone·address·detailAddress (id 는 select 에 없어 포함되지 않음)
-  //   [확인 필요] church 에 id 가 없다 — 응답에서 신청의 churchId 로만 교회를 구분할 수 있다
+  // 기대: church 키가 id·name·phone·address·detailAddress, id 는 그 교회의 id
   it('church 필드 구성', async () => {
     const ds = getCtx().dataSource;
     const { church } = await createChurchWithOwner(ds);
@@ -135,8 +134,9 @@ describe('GET /users/church/join-request', () => {
 
     expect(res.status).toBe(200);
     expect(Object.keys(res.body[0].church).sort()).toEqual(
-      ['address', 'detailAddress', 'name', 'phone'].sort(),
+      ['address', 'detailAddress', 'id', 'name', 'phone'].sort(),
     );
+    expect(res.body[0].church.id).toBe(church.id);
   });
 
   // 검증: 신청이 없으면 빈 배열
@@ -246,9 +246,9 @@ describe('GET /users/church/join-request/pending', () => {
  * [접근 정책] AccessTokenGuard 만 (위 접근 정책 표 참고)
  * [입력 검증] 없음
  * [비즈니스 정책]
- * - 내 pending 신청 1건의 status 를 canceled 로 바꾸고, 교회 정보(name·phone·address·detailAddress)가 담긴 신청을 돌려준다
+ * - 내 pending 신청 1건의 status 를 canceled 로 바꾸고, 교회 정보(id·name·phone·address·detailAddress)가 담긴 신청을 돌려준다
  * - pending 이 없으면 404(ChurchJoinException.NOT_FOUND). 이미 취소된 신청을 다시 취소해도 같은 404
- * - 이 라우트에는 TransactionInterceptor 가 없다
+ * - 상태 변경이 한 건이라 트랜잭션 없이 실행한다
  *
  * [근거] src/user/controller/user.controller.ts(cancelMyJoinRequest), src/user/service/user.service.ts(cancelMyJoinRequest),
  *   src/church-join/church-join-domain/service/church-join-domain.service.ts(updateChurchJoinRequest, findMyChurchJoinRequestById)

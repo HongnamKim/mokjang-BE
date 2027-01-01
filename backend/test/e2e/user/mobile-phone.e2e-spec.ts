@@ -6,6 +6,7 @@
  */
 import { addMinutes, subMinutes } from 'date-fns';
 import { useTestApp } from '../../support/app';
+import { asProduction } from '../../support/as-production';
 import { describeAccessPolicy } from '../../support/access-policy';
 import { freezeTime } from '../../support/clock';
 import { createMobileVerification, createUser } from '../../support/fixtures';
@@ -74,7 +75,7 @@ describeAccessPolicy('user 휴대폰 번호 변경 인증 접근 정책', getCtx
  * POST /users/verification/request  body { isTest, mobilePhone }
  *
  * [접근 정책] AccessTokenGuard → UserGuard (위 접근 정책 표 참고)
- * [입력 검증] isTest 필수 boolean(암묵 변환이 켜져 있어 문자열도 변환됨), mobilePhone 문자열 10~11자,
+ * [입력 검증] isTest 필수 boolean(문자열은 거부), mobilePhone 문자열 10~11자,
  *   정의되지 않은 필드 거부(whitelist·forbidNonWhitelisted)
  * [비즈니스 정책]
  * - 현재 번호와 같은 번호면 409 '기존과 동일한 휴대전화 번호입니다.'
@@ -82,6 +83,7 @@ describeAccessPolicy('user 휴대폰 번호 변경 인증 접근 정책', getCtx
  * - 새 요청을 만들기 전에 같은 사용자·유형의 active 요청을 모두 isActive false 로 바꾼다
  * - 새 요청은 VERIFICATION_CODE_LENGTH 자리 코드, 새 번호, 지금 + VERIFICATION_CODE_EXPIRE_TIME 분 만료로 저장된다
  * - isTest false: 새 번호로 문자 1건 발송(인증번호 변수에 코드). isTest true: 문자 없이 코드를 응답 본문으로 돌려준다
+ * - 운영(NODE_ENV=production)에서는 isTest 를 무시하고 항상 문자를 보낸다
  * - 발송이 실패하면 502 이고 트랜잭션이 롤백돼 요청 행이 남지 않는다
  *
  * [근거] src/user/controller/user.controller.ts(requestMobileVerification), src/user/service/user.service.ts(updateUserMobilePhone),
@@ -129,7 +131,6 @@ describe('POST /users/verification/request', () => {
   // 검증: isTest true 면 문자를 보내지 않고 코드를 응답 본문으로 돌려준다
   // 준비: 사용자 1명
   // 기대: 201, 본문 = 저장된 코드, 발송 0건
-  // [확인 필요] 인증된 사용자가 isTest true 만 보내면 문자 소유 확인 없이 코드를 얻어 어떤 번호로든 바꿀 수 있다 (환경 제한 없음)
   it('isTest true → 201, 본문이 코드이고 문자 발송 없음', async () => {
     const user = await createUser(getCtx().dataSource);
 
@@ -142,18 +143,37 @@ describe('POST /users/verification/request', () => {
     expect(getCtx().sms.sent).toHaveLength(0);
   });
 
-  // 검증: isTest 가 문자열 "false" 여도 문자 발송이 아니라 테스트 모드로 처리된다
+  // 검증: 운영에서는 isTest true 여도 코드가 응답에 실리지 않고 새 번호로 문자가 나간다
+  // 준비: 사용자 1명, NODE_ENV=production
+  // 기대: 201 success true, 본문에 코드 없음, 발송 1건(to 새 번호·인증번호 변수 = 저장된 코드)
+  it('운영 환경, isTest true → 201, 코드 없이 문자 1건 발송', async () => {
+    const user = await createUser(getCtx().dataSource);
+
+    const res = await asProduction(() =>
+      request(user, { ...validBody, isTest: true }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    const rows = await verifications().find({ where: { userId: user.id } });
+    expect(rows).toHaveLength(1);
+    expect(res.text).not.toContain(rows[0].verificationCode);
+    const { sent } = getCtx().sms;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: NEW_MOBILE_PHONE });
+    expect(verificationVariable(sent[0])).toBe(rows[0].verificationCode);
+  });
+
+  // 검증: isTest 가 문자열이면 true 로 바뀌지 않고 거부된다 (전역 파이프의 암묵 변환은 비어 있지 않은 문자열을 모두 true 로 바꾼다)
   // 준비: 사용자 1명, body isTest 를 문자열 'false' 로
-  // 기대: 201, 본문 = 저장된 코드, 발송 0건
-  // [확인 필요] enableImplicitConversion 이 비어 있지 않은 문자열 'false' 를 true 로 변환해 의도와 반대로 문자가 생략된다
-  it('isTest "false"(문자열) → true 로 처리되어 본문이 코드', async () => {
+  // 기대: 400, 요청 행·발송 없음
+  it('isTest "false"(문자열) → 400', async () => {
     const user = await createUser(getCtx().dataSource);
 
     const res = await request(user, { ...validBody, isTest: 'false' });
 
-    expect(res.status).toBe(201);
-    const rows = await verifications().find({ where: { userId: user.id } });
-    expect(res.text).toBe(rows[0].verificationCode);
+    expect(res.status).toBe(400);
+    expect(await verifications().count()).toBe(0);
     expect(getCtx().sms.sent).toHaveLength(0);
   });
 
