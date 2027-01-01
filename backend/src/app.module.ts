@@ -108,6 +108,8 @@ import { EncryptPersonalData1798848000000 } from './migrations/1798848000000-enc
     }),
     ConfigModule.forRoot({
       isGlobal: true,
+      // 로컬은 .env.local, 배포 환경은 환경변수나 .env 를 읽는다
+      envFilePath: ['.env.local', '.env'],
       validationSchema: Joi.object({
         // 배포환경
         NODE_ENV: Joi.string().required(),
