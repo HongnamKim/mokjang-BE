@@ -28,5 +28,10 @@ export interface IMobileVerificationDomainService {
     qr: QueryRunner,
   ): Promise<MobileVerificationModel>;
 
+  deleteMobileVerifications(
+    user: UserModel,
+    qr: QueryRunner,
+  ): Promise<DeleteResult>;
+
   cleanUp(): Promise<DeleteResult>;
 }

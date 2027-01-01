@@ -14,7 +14,8 @@ import {
   ICHURCH_USER_DOMAIN_SERVICE,
   IChurchUserDomainService,
 } from '../../church-user/church-user-domain/service/interface/church-user-domain.service.interface';
-import { UserRole } from '../const/user-role.enum';
+import { ChurchUserRole, UserRole } from '../const/user-role.enum';
+import { UserException } from '../const/exception/user.exception';
 import { UpdateUserInfoDto } from '../dto/request/update-user-info.dto';
 import { PatchUserResponseDto } from '../dto/response/patch-user-response.dto';
 import { UpdateUserMobilePhoneDto } from '../dto/request/update-user-mobile-phone.dto';
@@ -191,10 +192,14 @@ export class UserService {
   }
 
   async deleteUser(user: UserModel, qr: QueryRunner) {
-    if (user.churchUser[0]) {
-      await this.churchUserDomainService.leaveChurch(user.churchUser[0], qr);
+    if (user.churchUser[0]?.role === ChurchUserRole.OWNER) {
+      throw new ConflictException(UserException.OWNER_CANNOT_WITHDRAW);
     }
 
+    await this.mobileVerificationDomainService.deleteMobileVerifications(
+      user,
+      qr,
+    );
     await this.userDomainService.deleteUser(user, qr);
 
     return {
