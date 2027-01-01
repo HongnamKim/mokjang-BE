@@ -1,6 +1,7 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import * as cookieParser from 'cookie-parser';
 import * as bodyParser from 'body-parser';
+import { AppValidationPipe } from './common/pipe/app-validation.pipe';
 import { XssSanitizerPipe } from './common/pipe/xss-sanitizer.pipe';
 import { TypeOrmExceptionFilter } from './common/filter/typeorm-exception.filter';
 
@@ -13,7 +14,7 @@ export function configureApp(app: INestApplication): void {
 
   // class-validator, transformer 설정
   app.useGlobalPipes(
-    new ValidationPipe({
+    new AppValidationPipe({
       transform: true,
       transformOptions: {
         enableImplicitConversion: true,

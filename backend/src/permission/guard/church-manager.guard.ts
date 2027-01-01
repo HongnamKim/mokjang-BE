@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  ParseIntPipe,
 } from '@nestjs/common';
 import {
   IMANAGER_DOMAIN_SERVICE,
@@ -30,7 +31,10 @@ export class ChurchManagerGuard implements CanActivate {
   ) {}
 
   private async getChurch(req: CustomRequest) {
-    const churchId = parseInt(req.params.churchId);
+    // 가드가 컨트롤러의 ParseIntPipe 보다 먼저 실행되므로 여기서 같은 검사를 한다
+    const churchId = await new ParseIntPipe().transform(req.params.churchId, {
+      type: 'param',
+    });
 
     const churchKey = `church-${churchId}`;
 

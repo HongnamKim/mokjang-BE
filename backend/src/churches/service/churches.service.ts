@@ -89,12 +89,8 @@ export class ChurchesService {
     return this.churchesDomainService.findAllChurches();
   }
 
-  async getChurchById(id: number, qr?: QueryRunner) {
-    const church = await this.churchesDomainService.findChurchById(id, qr);
-
-    return {
-      ...church,
-    };
+  getChurchById(id: number, qr?: QueryRunner) {
+    return this.churchesDomainService.findChurchById(id, qr);
   }
 
   @Transactional()
@@ -138,7 +134,7 @@ export class ChurchesService {
       role: UserRole.OWNER,
     });
 
-    return newChurch;
+    return this.churchesDomainService.findChurchById(newChurch.id);
   }
 
   async updateChurch(
@@ -247,7 +243,7 @@ export class ChurchesService {
     await this.churchesDomainService.transferOwner(church, newOwnerChurchUser);
 
     await this.userDomainService.updateUserRole(oldOwnerUser, {
-      role: UserRole.MEMBER,
+      role: UserRole.MANAGER,
     });
 
     await this.userDomainService.updateUserRole(newOwnerUser, {
@@ -287,6 +283,7 @@ export class ChurchesService {
     return new GetChurchSubscriptionDto(subscription);
   }
 
+  @Transactional()
   async deleteChurchVerificationRequest(
     owner: ChurchUserModel,
     dto: DeleteChurchVerificationRequestDto,
@@ -300,7 +297,8 @@ export class ChurchesService {
         mobilePhone,
       );
 
-    if (dto.isTest) {
+    // 운영에서는 isTest 여도 인증번호를 응답에 싣지 않고 문자로 보낸다
+    if (dto.isTest && process.env.NODE_ENV !== 'production') {
       return verification.verificationCode;
     }
 

@@ -7,7 +7,7 @@
  * 한계
  * - 가드 순서가 바뀌거나 표에 없는 가드가 추가된 것은 잡지 못한다. 행 note 가 "구독 검사 없음" 같은 부재를 주장하면
  *   도메인 테스트에 그 조건을 직접 넣어 고정한다(예: "구독 만료여도 200").
- * - 경로에서 :churchId 만 치환한다. 다른 경로 파라미터는 숫자 리터럴로 적는다(가드가 숫자가 아닌 값으로 조회하다 "데이터베이스 에러" 400 을 내지 않도록).
+ * - 경로에서 :churchId 만 치환한다. 다른 경로 파라미터는 숫자 리터럴로 적는다(가드를 통과한 뒤 ParseIntPipe 에서 막히지 않도록).
  *
  * [근거] src/auth/guard/jwt.guard.ts, src/user/guard/user.guard.ts, src/permission/guard/church-manager.guard.ts,
  *   src/permission/guard/church-owner.guard.ts, src/subscription/guard/subscription.guard.ts,

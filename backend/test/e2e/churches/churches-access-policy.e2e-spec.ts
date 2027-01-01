@@ -23,12 +23,12 @@ const getCtx = useTestApp();
  *   src/subscription/guard/subscription.guard.ts
  */
 describeAccessPolicy('churches 접근 정책', getCtx, [
-  // GET /churches — 교회 목록 조회. 가드 없음
+  // GET /churches — 교회 목록 조회. 가드 없음 (운영 404 는 churches.controller.spec.ts 가 확인한다)
   {
     method: 'get',
     path: '/churches',
     guards: [],
-    note: '[확인 필요] 인증 없이 구독 정보 노출',
+    note: '개발용. 인증 없이 구독 정보까지 조회되며 운영에서는 404',
   },
   // POST /churches — 교회 생성. @UseGuards(AccessTokenGuard, UserGuard)
   {

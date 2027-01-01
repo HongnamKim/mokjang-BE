@@ -135,9 +135,8 @@ describe('POST /churches', () => {
 
   // 검증: 정상 생성 흐름 전체와 부수 효과
   // 준비: 시각 고정, role none 사용자 + 무료체험 구독(pending)
-  // 기대: 201, 응답 name·joinCode. DB 교회(입력값·ownerUserId·subscriptionId·joinCode 형식·memberCount 1),
+  // 기대: 201, 응답은 저장이 끝난 교회(joinCode·memberCount 1, 내부 값 dailyRequestAttempts·lastRequestDate 없음). DB 교회(입력값·ownerUserId·subscriptionId·joinCode 형식·memberCount 1),
   //   구독 active, Member(사용자의 name·mobilePhone, DB 에는 암호문과 해시), ChurchUser(owner·권한 활성·memberId), users.role owner
-  // [확인 필요] 응답의 memberCount 는 0 인데 DB 는 1 이다(응답이 memberCount 증가 전의 객체)
   it('role none + 무료체험 구독 → 201, 교회·구독 active·교인·ChurchUser(owner)·role owner', async () => {
     freezeTime(NOW);
     const { user, subscription } = await createTrialUser();
@@ -150,9 +149,11 @@ describe('POST /churches', () => {
       ...body,
       ownerUserId: user.id,
       subscriptionId: subscription.id,
-      memberCount: 0,
+      memberCount: 1,
     });
     expect(res.body.joinCode).toMatch(JOIN_CODE_PATTERN);
+    expect(res.body).not.toHaveProperty('dailyRequestAttempts');
+    expect(res.body).not.toHaveProperty('lastRequestDate');
 
     const church = await findChurch(res.body.id);
     expect(church).toMatchObject({
@@ -380,9 +381,9 @@ describe('POST /churches 입력 검증', () => {
  * GET /churches/:churchId
  *
  * [접근 정책] AccessTokenGuard → ChurchManagerGuard (접근 정책 표 참고. 구독은 검사하지 않는다)
- * [입력 검증] churchId 는 ParseIntPipe 지만 가드가 먼저 돌아 숫자가 아닌 값은 가드 단계에서 결정된다
+ * [입력 검증] churchId 가 숫자가 아니면 400. ParseIntPipe 보다 먼저 도는 가드가 같은 검사를 한다
  * [비즈니스 정책]
- * - 교회 필드 전체와 구독의 일부 필드(status·currentPeriodStart·currentPeriodEnd·nextBillingDate·isFreeTrial·trialEndsAt)를 돌려준다
+ * - 교회 필드(@Exclude 가 붙은 dailyRequestAttempts·lastRequestDate 는 제외)와 구독의 일부 필드(status·currentPeriodStart·currentPeriodEnd·nextBillingDate·isFreeTrial·trialEndsAt)를 돌려준다
  * - 구독이 만료돼도 조회된다
  *
  * [근거] src/churches/controller/churches.controller.ts(getChurchById), src/churches/service/churches.service.ts(getChurchById),
@@ -391,9 +392,8 @@ describe('POST /churches 입력 검증', () => {
 describe('GET /churches/:churchId', () => {
   // 검증: 관리자가 조회하면 교회 필드와 구독 일부 필드가 온다
   // 준비: 교회 + 소유자, 관리자 1명(manager 토큰으로 조회)
-  // 기대: 200, 교회 id·name·joinCode·ownerUserId·memberCount, subscription 은 6개 키만(id 없음)
-  // [확인 필요] @Exclude 가 붙은 dailyRequestAttempts·lastRequestDate 가 응답에 그대로 노출된다
-  //   (서비스가 엔티티를 { ...church } 로 펼쳐 평범한 객체가 되므로 ClassSerializerInterceptor 가 적용되지 않는다)
+  // 기대: 200, 교회 id·name·joinCode·ownerUserId·memberCount, subscription 은 6개 키만(id 없음),
+  //   내부 값 dailyRequestAttempts·lastRequestDate 는 없음
   it('관리자 → 200, 교회 필드 + 구독 6개 필드', async () => {
     const { church, subscription } = await createChurchWithOwner(
       getCtx().dataSource,
@@ -427,8 +427,8 @@ describe('GET /churches/:churchId', () => {
       isFreeTrial: true,
       currentPeriodEnd: subscription.currentPeriodEnd.toISOString(),
     });
-    expect(res.body).toHaveProperty('dailyRequestAttempts');
-    expect(res.body).toHaveProperty('lastRequestDate');
+    expect(res.body).not.toHaveProperty('dailyRequestAttempts');
+    expect(res.body).not.toHaveProperty('lastRequestDate');
   });
 
   // 검증: 구독 검사가 없어 만료된 교회도 소유자가 조회할 수 있다 (표가 잡지 못하는 "SubscriptionGuard 없음")
@@ -448,19 +448,23 @@ describe('GET /churches/:churchId', () => {
     expect(res.body.subscription.status).toBe(SubscriptionStatus.EXPIRED);
   });
 
-  // 검증: 숫자가 아닌 churchId 의 현재 처리
-  // 준비: 소유자 토큰으로 GET /churches/abc
-  // 기대: 아래 단언(실행 결과에 맞춤)
-  // [확인 필요] 가드(ChurchManagerGuard)가 ParseIntPipe 보다 먼저 NaN 으로 교회를 조회한다
-  it('숫자가 아닌 churchId → 현재 응답 고정', async () => {
+  // 검증: 숫자가 아닌 churchId 는 DB 를 조회하기 전에 가드에서 거부된다 (ChurchManagerGuard·ChurchOwnerGuard 둘 다)
+  // 준비: 소유자 토큰, 숫자로 시작하는 값('1abc')도 포함
+  // 기대: 400, ParseIntPipe 와 같은 메시지('데이터베이스 에러'가 아님)
+  it.each([
+    ['ChurchManagerGuard', '/churches/abc'],
+    ['ChurchManagerGuard', '/churches/1abc'],
+    ['ChurchOwnerGuard', '/churches/abc/subscription'],
+    ['ChurchOwnerGuard', '/churches/1abc/subscription'],
+  ])('숫자가 아닌 churchId (%s) GET %s → 400', async (_guard, path) => {
     const { owner } = await createChurchWithOwner(getCtx().dataSource);
 
-    const res = await http(getCtx()).get('/churches/abc', { as: owner.id });
+    const res = await http(getCtx()).get(path, { as: owner.id });
 
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
-      message: '데이터베이스 에러',
-      statusCode: 500,
+      message: 'Validation failed (numeric string is expected)',
+      statusCode: 400,
     });
   });
 });

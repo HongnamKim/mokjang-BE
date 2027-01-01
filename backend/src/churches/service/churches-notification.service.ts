@@ -32,7 +32,7 @@ export class ChurchesNotificationService {
     for (const key of Object.keys(dto)) {
       if (dto[key] !== church[key]) {
         notificationFields.push(
-          new NotificationFields(key, dto[key], church[key]),
+          new NotificationFields(key, church[key], dto[key]),
         );
       }
     }

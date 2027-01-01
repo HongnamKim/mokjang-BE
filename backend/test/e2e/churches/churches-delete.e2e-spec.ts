@@ -7,6 +7,7 @@
  */
 import { addMinutes, subMinutes, subMonths } from 'date-fns';
 import { useTestApp } from '../../support/app';
+import { asProduction } from '../../support/as-production';
 import { freezeTime } from '../../support/clock';
 import {
   createChurchMemberUser,
@@ -76,12 +77,13 @@ const verificationVariable = (message: unknown) =>
  * POST /churches/:churchId/delete/phone-verification/requests  body { isTest }
  *
  * [접근 정책] ChurchWriteGuard = AccessTokenGuard → UserGuard → ChurchOwnerGuard → SubscriptionGuard (churches-access-policy.e2e-spec.ts 표 참고)
- * [입력 검증] isTest 필수 boolean(암묵 변환이 켜져 있어 문자열도 변환됨), 정의되지 않은 필드 거부(whitelist·forbidNonWhitelisted)
+ * [입력 검증] isTest 필수 boolean(문자열은 거부), 정의되지 않은 필드 거부(whitelist·forbidNonWhitelisted)
  * [비즈니스 정책]
  * - 인증 대상 번호는 요청한 소유자의 현재 휴대폰 번호이며, 요청 행은 유형 DELETE_CHURCH 로 저장된다
  * - 오늘(KST 하루, createdAt 기준) 같은 유형·같은 사용자의 요청이 MAX_VERIFICATION_REQUEST 건 이상이면 409 EXCEED_MAX_VERIFICATION_REQUEST
  * - isTest false: 소유자 번호로 문자 1건 발송, 응답 { timestamp, success: true }. isTest true: 문자 없이 코드를 응답 본문으로 돌려준다
- * - 이 경로에는 트랜잭션이 없어 발송이 실패(502)해도 이미 저장된 요청 행이 남는다
+ * - 운영(NODE_ENV=production)에서는 isTest 를 무시하고 항상 문자를 보낸다
+ * - 발송이 실패하면 502 이고 트랜잭션이 롤백돼 요청 행이 남지 않는다
  *
  * [근거] src/churches/controller/churches.controller.ts(deleteChurchVerificationRequests), src/churches/service/churches.service.ts(deleteChurchVerificationRequest),
  *   src/churches/dto/request/delete-church-verification-request.dto.ts, src/mobile-verification/mobile-verification-domain/service/mobile-verification-domain.service.ts(createMobileVerification),
@@ -131,7 +133,6 @@ describe('POST /churches/:churchId/delete/phone-verification/requests', () => {
   // 검증: isTest true 면 문자를 보내지 않고 코드를 응답 본문으로 돌려준다
   // 준비: 교회 + 소유자
   // 기대: 201, 본문 = 저장된 코드, 발송 0건
-  // [확인 필요] isTest true 만 보내면 문자 소유 확인 없이 코드를 얻어 교회를 삭제할 수 있다 (환경 제한 없음)
   it('isTest true → 201, 본문이 코드이고 문자 발송 없음', async () => {
     const { owner, church } = await createChurchWithOwner(getCtx().dataSource);
 
@@ -142,6 +143,27 @@ describe('POST /churches/:churchId/delete/phone-verification/requests', () => {
     expect(rows).toHaveLength(1);
     expect(res.text).toBe(rows[0].verificationCode);
     expect(getCtx().sms.sent).toHaveLength(0);
+  });
+
+  // 검증: 운영에서는 isTest true 여도 코드가 응답에 실리지 않고 소유자 번호로 문자가 나간다
+  // 준비: 교회 + 소유자, NODE_ENV=production
+  // 기대: 201 success true, 본문에 코드 없음, 발송 1건(to 소유자 번호·인증번호 변수 = 저장된 코드)
+  it('운영 환경, isTest true → 201, 코드 없이 문자 1건 발송', async () => {
+    const { owner, church } = await createChurchWithOwner(getCtx().dataSource);
+
+    const res = await asProduction(() =>
+      request(church.id, owner.id, { isTest: true }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    const rows = await verifications().find({ where: { userId: owner.id } });
+    expect(rows).toHaveLength(1);
+    expect(res.text).not.toContain(rows[0].verificationCode);
+    const { sent } = getCtx().sms;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: owner.mobilePhone });
+    expect(verificationVariable(sent[0])).toBe(rows[0].verificationCode);
   });
 
   // 검증: 오늘 같은 유형 요청이 한도 직전 건수면 아직 허용된다
@@ -167,7 +189,6 @@ describe('POST /churches/:churchId/delete/phone-verification/requests', () => {
   // 검증: 오늘 DELETE_CHURCH 요청이 한도에 도달하면 막힌다
   // 준비: 한도 건을 DELETE_CHURCH 유형·createdAt 오늘로 심기
   // 기대: 409 EXCEED_MAX_VERIFICATION_REQUEST, 행 수 그대로, 발송 0건
-  // [확인 필요] 오류 문구가 '전화번호 변경을 위한 문자인증 요청 횟수를 초과했습니다.' 로 휴대폰 번호 변경용이라 교회 삭제 흐름에는 맞지 않는다
   it('오늘 한도 도달 → 409 EXCEED_MAX_VERIFICATION_REQUEST', async () => {
     const { owner, church } = await createChurchWithOwner(getCtx().dataSource);
     for (let i = 0; i < MAX_VERIFICATION_REQUEST; i++) {
@@ -206,12 +227,19 @@ describe('POST /churches/:churchId/delete/phone-verification/requests', () => {
     expect(res.status).toBe(201);
   });
 
-  // 검증: 문자 발송이 실패하면 502 이고 트랜잭션이 없어 요청 행이 남는다
-  // 준비: 교회 + 소유자, 다음 발송 실패 예약
-  // 기대: 502 '인증번호 전송 실패. 잠시후 다시 시도해주세요.', 요청 행 1건이 isActive true 로 남음, 발송 0건
-  // [확인 필요] 문자가 나가지 않았는데도 요청 행이 남아 일일 한도(MAX_VERIFICATION_REQUEST)를 소모한다 (휴대폰 변경 요청은 롤백됨)
-  it('발송 실패 → 502, 요청 행은 남음', async () => {
+  // 검증: 문자 발송이 실패하면 502 이고 롤백돼 하루 한도를 소모하지 않는다
+  // 준비: 교회 + 소유자, 이전 active 요청 1건, 다음 발송 실패 예약
+  // 기대: 502 '인증번호 전송 실패. 잠시후 다시 시도해주세요.', 새 요청 행 없음, 이전 요청은 isActive true 그대로, 발송 0건
+  it('발송 실패 → 502, 요청 행 롤백', async () => {
     const { owner, church } = await createChurchWithOwner(getCtx().dataSource);
+    const previous = await createMobileVerification(
+      getCtx().dataSource,
+      owner,
+      {
+        verificationType: VerificationType.DELETE_CHURCH,
+        createdAt: new Date(NOW),
+      },
+    );
     getCtx().sms.failNext();
 
     const res = await request(church.id, owner.id, { isTest: false });
@@ -222,20 +250,20 @@ describe('POST /churches/:churchId/delete/phone-verification/requests', () => {
     );
     const rows = await verifications().find({ where: { userId: owner.id } });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      verificationType: VerificationType.DELETE_CHURCH,
-      isActive: true,
-    });
+    expect(rows[0]).toMatchObject({ id: previous.id, isActive: true });
     expect(getCtx().sms.sent).toHaveLength(0);
   });
 
-  // 검증: isTest 는 필수다
-  // 준비: 빈 body
+  // 검증: isTest 는 필수이고 문자열은 true 로 바뀌지 않고 거부된다
+  // 준비: 빈 body, 문자열 'false'
   // 기대: 400, 요청 행 없음
-  it('isTest 누락 → 400', async () => {
+  it.each([
+    ['누락', {}],
+    ['문자열 "false"', { isTest: 'false' }],
+  ])('isTest %s → 400', async (_label, body) => {
     const { owner, church } = await createChurchWithOwner(getCtx().dataSource);
 
-    const res = await request(church.id, owner.id, {});
+    const res = await request(church.id, owner.id, body);
 
     expect(res.status).toBe(400);
     expect(await verifications().count()).toBe(0);

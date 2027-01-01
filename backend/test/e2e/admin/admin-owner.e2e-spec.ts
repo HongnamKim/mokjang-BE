@@ -24,8 +24,8 @@ const getCtx = useTestApp();
  * AdminService.changeOwner
  *
  * [비즈니스 정책]
- * - 교회의 관리자를 새 소유자로 바꾸고, 기존 소유자는 ChurchUser manager·User.role member 가 된다
- *   (ChurchesService.transferOwner. 두 role 이 다른 것은 churches-update.e2e-spec.ts 의 [확인 필요] 참고)
+ * - 교회의 관리자를 새 소유자로 바꾸고, 기존 소유자는 ChurchUser·User.role 모두 manager 가 된다
+ *   (ChurchesService.transferOwner)
  * - 누가 왜 바꿨는지 AdminLog 에 남긴다. 기록을 남기지 못하면 소유자도 바뀌지 않는다
  *
  * [근거] src/admin/service/admin.service.ts(changeOwner), src/churches/service/churches.service.ts(transferOwner)
@@ -79,7 +79,7 @@ describe('AdminService.changeOwner', () => {
 
   // 검증: 소유자 변경과 작업 기록이 함께 저장된다
   // 준비: 교회 + 소유자 + 관리자, 교회와 무관한 어드민 사용자
-  // 기대: 교회 ownerUserId 는 관리자, User.role 은 member·owner, ChurchUser.role 은 manager·owner 가 되고, AdminLog 1행(어드민 id·교회 id·사유)
+  // 기대: 교회 ownerUserId 는 관리자, User.role 과 ChurchUser.role 은 모두 manager·owner 가 되고, AdminLog 1행(어드민 id·교회 id·사유)
   it('관리자 지정 → 소유자 변경, 작업 기록 1건', async () => {
     const scene = await arrange();
     const admin = await createUser(getCtx().dataSource);
@@ -88,7 +88,7 @@ describe('AdminService.changeOwner', () => {
 
     expect(await readOwnership(scene)).toEqual({
       ownerUserId: scene.manager.user.id,
-      roles: [UserRole.MEMBER, UserRole.OWNER],
+      roles: [UserRole.MANAGER, UserRole.OWNER],
       churchUserRoles: [ChurchUserRole.MANAGER, ChurchUserRole.OWNER],
     });
     const logs = await getCtx().dataSource.getRepository(AdminLogModel).find();
