@@ -7,9 +7,11 @@ import * as cookieParser from 'cookie-parser';
 import { XssSanitizerPipe } from './common/pipe/xss-sanitizer.pipe';
 import helmet from 'helmet';
 import * as bodyParser from 'body-parser';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { setupAdmin } from './admin/admin.setup';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.use(cookieParser.default());
   app.use(bodyParser.json({ limit: '20mb' }));
   app.use(bodyParser.urlencoded({ limit: '20mb', extended: true }));
@@ -43,6 +45,8 @@ async function bootstrap() {
       contentSecurityPolicy: false,
     }),
   );
+
+  setupAdmin(app);
 
   const isProduction = process.env.NODE_ENV === 'production';
 
