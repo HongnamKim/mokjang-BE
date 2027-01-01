@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   ParseIntPipe,
   Patch,
@@ -52,6 +53,11 @@ export class ChurchesController {
   @ApiGetAllChurches()
   @Get()
   getAllChurches() {
+    // 로그인 없이 교회 정보를 보여주는 개발용 엔드포인트이므로 운영에서는 닫는다
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException();
+    }
+
     return this.churchesService.findAllChurches();
   }
 
