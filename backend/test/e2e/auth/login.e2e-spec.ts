@@ -5,8 +5,8 @@
  */
 import { randomUUID } from 'crypto';
 import { useTestApp } from '../../support/app';
+import { asProduction } from '../../support/as-production';
 import { describeAccessPolicy } from '../../support/access-policy';
-import { eventually } from '../../support/eventually';
 import { createUser, withdrawUser } from '../../support/fixtures';
 import { http } from '../../support/http';
 import {
@@ -19,6 +19,10 @@ import { AuthException } from '../../../src/auth/const/exception/auth.exception'
 import { TempUserModel } from '../../../src/auth/entity/temp-user.entity';
 import { ENV_VARIABLE_KEY } from '../../../src/common/const/env.const';
 import { DeviceModel } from '../../../src/notification/entity/device.entity';
+import {
+  IDEVICE_DOMAIN_SERVICE,
+  IDeviceDomainService,
+} from '../../../src/notification/notification-domain/interface/device-domain.service.interface';
 
 const getCtx = useTestApp();
 
@@ -75,8 +79,7 @@ describeAccessPolicy('auth 로그인·토큰 접근 정책', getCtx, [
 /**
  * POST /auth/test/sign-in?provider&providerId&loginOption  (개발용)
  *
- * [접근 정책] 가드 없음 — 인증 없이 아무 계정으로 로그인할 수 있다.
- *   [확인 필요] 인증 없이 아무 계정으로 로그인 가능 — 운영 노출 시 보안 이슈(docs/operations.md 보안 1번). 개발용으로 유지 중이라 동작만 고정한다.
+ * [접근 정책] 가드 없음 — 인증 없이 아무 계정으로 로그인할 수 있는 개발용 엔드포인트다. 운영(NODE_ENV=production)에서는 404
  * [입력 검증] provider·providerId 는 query 로 받으며 둘 중 하나라도 비면 loginUser 가 400(MISSING_OAUTH_DATA).
  *   loginOption 은 기본 'test', 'mobile' 외의 값은 400(INVALID_LOGIN_OPTION)
  * [비즈니스 정책]
@@ -91,6 +94,28 @@ describeAccessPolicy('auth 로그인·토큰 접근 정책', getCtx, [
 describe('POST /auth/test/sign-in', () => {
   const signIn = (query: Record<string, string>) =>
     http(getCtx()).post('/auth/test/sign-in', undefined, { query });
+
+  // 검증: 운영에서는 없는 주소로 응답하고 로그인시키지 않는다
+  // 준비: 회원 1명, NODE_ENV=production
+  // 기대: loginOption test·mobile 모두 404, 쿠키 없음
+  it.each(['test', 'mobile'])(
+    '운영 환경, loginOption %s → 404, 쿠키 없음',
+    async (loginOption) => {
+      const user = await createUser(getCtx().dataSource);
+
+      const res = await asProduction(() =>
+        signIn({
+          provider: user.provider,
+          providerId: user.providerId,
+          loginOption,
+        }),
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.body).not.toHaveProperty('accessToken');
+      expect(parseSetCookies(res)).toEqual({});
+    },
+  );
 
   // 검증: 가입된 회원이 provider·providerId 로 로그인하면 access·refresh 쿠키가 발급된다
   // 준비: 회원 1명
@@ -345,10 +370,9 @@ describe('GET /auth/cookie-test', () => {
  * [입력 검증] 없음
  * [비즈니스 정책]
  * - refresh 토큰의 id 로 새 access 토큰만 발급해 access 쿠키로 내려준다. refresh 쿠키는 다시 발급하지 않는다
- * - 사용자 존재는 확인하지 않는다: 탈퇴해 행이 없는 사용자의 refresh 토큰으로도 발급된다
- *   [확인 필요] 사용자 존재 확인 없음 — 탈퇴한 사용자도 refresh 토큰 만료 전까지 access 토큰을 계속 받는다
+ * - 탈퇴해 행이 없는 사용자면 401(AuthException.USER_NOT_FOUND). 404 가 아닌 것은 앱이 401·403 에서만 로그아웃하기 때문이다
  *
- * [근거] src/auth/controller/auth.controller.ts(rotateToken), src/auth/service/token.service.ts(rotateToken),
+ * [근거] src/auth/controller/auth.controller.ts(rotateToken), src/auth/service/auth.service.ts(rotateToken), src/auth/service/token.service.ts(rotateToken),
  *   src/auth/helper/auth-cookie.helper.ts(setTokenCookie)
  */
 describe('POST /auth/token/rotate', () => {
@@ -374,20 +398,18 @@ describe('POST /auth/token/rotate', () => {
     expect(cookies[env(ENV_VARIABLE_KEY.REFRESH_TOKEN_KEY)]).toBeUndefined();
   });
 
-  // 검증: 탈퇴한 사용자의 refresh 토큰으로도 access 토큰이 발급된다
+  // 검증: 탈퇴한 사용자는 만료 전 refresh 토큰으로도 access 토큰을 받지 못한다
   // 준비: 탈퇴한 회원의 refresh 쿠키
-  // 기대: 201, access 쿠키 발급(디코드 id = user.id)
-  it('탈퇴한 사용자의 refresh 토큰 → 201 발급됨 [확인 필요]', async () => {
+  // 기대: 401 AuthException.USER_NOT_FOUND, 쿠키 없음
+  it('탈퇴한 사용자의 refresh 토큰 → 401 USER_NOT_FOUND', async () => {
     const user = await createUser(getCtx().dataSource);
     await withdrawUser(getCtx().dataSource, user);
 
     const res = await rotate(user.id);
 
-    expect(res.status).toBe(201);
-    const cookies = parseSetCookies(res);
-    expect(
-      decode(cookies[env(ENV_VARIABLE_KEY.ACCESS_TOKEN_KEY)].value),
-    ).toMatchObject({ id: user.id, type: AuthType.ACCESS });
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe(AuthException.USER_NOT_FOUND);
+    expect(parseSetCookies(res)).toEqual({});
   });
 });
 
@@ -398,8 +420,7 @@ describe('POST /auth/token/rotate', () => {
  * [입력 검증] deviceId 는 생략 가능하지만 값이 있으면 UUID 여야 한다(null 도 거부)
  * [비즈니스 정책]
  * - 토큰의 사용자를 조회하고(없으면 404), 항상 access·refresh·임시 쿠키 3개를 삭제(만료 시각 1970 년)한다
- * - deviceId 가 있으면 그 사용자·디바이스의 DeviceModel 을 soft delete 한다
- *   [확인 필요] 삭제 호출(deleteDeviceToken)을 await 하지 않아 응답이 삭제 완료보다 먼저 나갈 수 있고, 삭제 실패도 응답에 반영되지 않는다
+ * - deviceId 가 있으면 그 사용자·디바이스의 DeviceModel 을 soft delete 한 뒤 응답한다. 삭제가 실패하면 로그아웃도 실패한다(500)
  *
  * [근거] src/auth/controller/auth.controller.ts(logOut), src/auth/dto/logout.dto.ts,
  *   src/auth/service/auth.service.ts(logoutUser), src/notification/notification-domain/service/device-domain.service.ts(deleteDeviceToken),
@@ -435,7 +456,7 @@ describe('POST /auth/logout', () => {
 
   // 검증: deviceId 를 주면 그 사용자의 해당 디바이스만 soft delete 된다
   // 준비: 회원 1명의 디바이스 2개(대상·다른 deviceId), 다른 회원의 같은 deviceId 디바이스 1개
-  // 기대: 201, 대상 디바이스 deletedAt 설정(eventually), 나머지 2개는 deletedAt null
+  // 기대: 201, 응답 직후 대상 디바이스 deletedAt 설정, 나머지 2개는 deletedAt null
   it('deviceId 지정 → 해당 사용자·디바이스만 soft delete', async () => {
     const ctx = getCtx();
     const user = await createUser(ctx.dataSource);
@@ -448,11 +469,31 @@ describe('POST /auth/logout', () => {
     const res = await logout(user.id, { deviceId });
 
     expect(res.status).toBe(201);
-    await eventually(async () => {
-      expect((await findDevice(target.id)).deletedAt).not.toBeNull();
-    });
+    expect((await findDevice(target.id)).deletedAt).not.toBeNull();
     expect((await findDevice(sameUserOtherDevice.id)).deletedAt).toBeNull();
     expect((await findDevice(otherUserSameDeviceId.id)).deletedAt).toBeNull();
+  });
+
+  // 검증: 디바이스 삭제가 실패하면 로그아웃이 성공한 것처럼 응답하지 않는다
+  // 준비: 회원 1명, 디바이스 삭제가 한 번 실패하도록 설정
+  // 기대: 500, 쿠키 삭제 없음
+  it('디바이스 삭제 실패 → 500', async () => {
+    const ctx = getCtx();
+    const user = await createUser(ctx.dataSource);
+    const deleteDeviceToken = jest
+      .spyOn(
+        ctx.moduleRef.get<IDeviceDomainService>(IDEVICE_DOMAIN_SERVICE, {
+          strict: false,
+        }),
+        'deleteDeviceToken',
+      )
+      .mockRejectedValueOnce(new Error('삭제 실패'));
+
+    const res = await logout(user.id, { deviceId: randomUUID() });
+    deleteDeviceToken.mockRestore();
+
+    expect(res.status).toBe(500);
+    expect(parseSetCookies(res)).toEqual({});
   });
 
   // 검증: deviceId 를 null 로 보내면 막힌다 (생략은 허용, null 은 거부)

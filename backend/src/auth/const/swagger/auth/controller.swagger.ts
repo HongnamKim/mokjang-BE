@@ -13,6 +13,7 @@ export const ApiTestAuth = () =>
       summary: '테스트 유저 생성/로그인',
       description:
         '<p><h2>provider, providerId 로 직접 유저를 생성 또는 로그인합니다.</h2></p>' +
+        '<p>개발용이며 운영에서는 404 로 응답합니다.</p>' +
         '<p>모바일 로그인일 경우 loginOption = "mobile"</p>' +
         '<p>테스트 로그인일 경우 loginOption = "test"</p>' +
         '<p>기본값 loginOptions = "test"</p>' +
@@ -54,7 +55,7 @@ export const ApiRequestVerificationCode = () =>
         '<h2>휴대폰 인증번호를 요청합니다.</h2>' +
         '<p>TemporalToken 필요</p>' +
         '<p><b>isTest 값</b></p>' +
-        '<p>- "internalTest": 내부 테스트용, 인증번호를 문자로 보내지 않고 그대로 응답 데이터로 보냅니다.</p>' +
+        '<p>- "internalTest": 내부 테스트용, 인증번호를 문자로 보내지 않고 그대로 응답 데이터로 보냅니다. 운영에서는 "production" 으로 처리합니다.</p>' +
         '<p>- "betaTest": FGT, 베타 테스트용, 인증번호 문자를 팀 내부 번호로 보냅니다.</p>' +
         '<p>- "production": 실제 운영용, 요청 본문의 mobilePhone 번호로 인증번호 문자를 보냅니다.</p>' +
         '<p><b>제약 사항</b></p>' +

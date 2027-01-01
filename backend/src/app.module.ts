@@ -148,7 +148,6 @@ import { EncryptPersonalData1798848000000 } from './migrations/1798848000000-enc
         JWT_EXPIRES_ACCESS: Joi.string().required(),
         JWT_EXPIRES_REFRESH: Joi.string().required(),
         // 회원가입 문자 인증
-        VERIFY_CODE_LENGTH: Joi.number().required(),
         DAILY_VERIFY_REQUEST_LIMITS: Joi.number().required(),
         VERIFY_LIMITS: Joi.number().required(),
         VERIFY_EXPIRES_MINUTES: Joi.number().required(),

@@ -11,7 +11,11 @@ export interface IDeviceDomainService {
     dto: RegisterDeviceDto,
   ): Promise<DeviceModel>;
 
-  deleteDeviceToken(user: UserModel, deviceId: string, qr?: QueryRunner): void;
+  deleteDeviceToken(
+    user: UserModel,
+    deviceId: string,
+    qr?: QueryRunner,
+  ): Promise<void>;
 
   activateDeviceToken(
     user: UserModel,

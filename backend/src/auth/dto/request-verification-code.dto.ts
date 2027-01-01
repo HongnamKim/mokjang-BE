@@ -4,7 +4,8 @@ import { TestEnvironment } from '../const/enum/test-environment.enum';
 
 export class RequestVerificationCodeDto {
   @ApiProperty({
-    description: '인증 문자 전송 환경 (기본값: internalTest)',
+    description:
+      '인증 문자 전송 환경 (기본값: internalTest, 운영에서는 production 으로 처리)',
     required: false,
   })
   @IsOptional()

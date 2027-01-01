@@ -4,6 +4,7 @@ import {
   Controller,
   DefaultValuePipe,
   Get,
+  NotFoundException,
   Post,
   Query,
   Req,
@@ -78,6 +79,11 @@ export class AuthController {
     loginOption: string,
     @Res({ passthrough: true }) res: Response,
   ) {
+    // 인증 없이 아무 계정으로 로그인하는 개발용 엔드포인트이므로 운영에서는 닫는다
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException();
+    }
+
     if (
       loginOption !== LoginOptionEnum.test &&
       loginOption !== LoginOptionEnum.mobile
@@ -210,11 +216,11 @@ export class AuthController {
   @ApiRotateToken()
   @Post('token/rotate')
   @UseGuards(RefreshTokenGuard)
-  rotateToken(
+  async rotateToken(
     @Token(AuthType.REFRESH) payload: JwtRefreshPayload,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = this.tokenService.rotateToken(payload);
+    const token = await this.authService.rotateToken(payload);
 
     this.authCookieHelper.setTokenCookie(token, res);
 

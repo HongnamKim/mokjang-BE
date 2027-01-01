@@ -6,6 +6,7 @@
 import ms from 'ms';
 import { addDays, subDays } from 'date-fns';
 import { useTestApp } from '../../support/app';
+import { asProduction } from '../../support/as-production';
 import { describeAccessPolicy } from '../../support/access-policy';
 import { freezeTime } from '../../support/clock';
 import { createTempUser, createUser } from '../../support/fixtures';
@@ -23,6 +24,7 @@ import { BetaVerificationMessage } from '../../../src/auth/const/verification-me
 import { TempUserModel } from '../../../src/auth/entity/temp-user.entity';
 import { AuthService } from '../../../src/auth/service/auth.service';
 import { ENV_VARIABLE_KEY } from '../../../src/common/const/env.const';
+import { VERIFICATION_CODE_LENGTH } from '../../../src/mobile-verification/const/verification.constraint';
 import { UserRole } from '../../../src/user/const/user-role.enum';
 import { UserException } from '../../../src/user/const/exception/user.exception';
 import { UserModel } from '../../../src/user/entity/user.entity';
@@ -36,8 +38,8 @@ const env = (key: string) => process.env[key] as string;
 const envNumber = (key: string) => Number(env(key));
 
 const MOBILE_PHONE = '01012341234';
-const CODE = '1234567890'.slice(0, envNumber('VERIFY_CODE_LENGTH'));
-const WRONG_CODE = '0000000000'.slice(0, envNumber('VERIFY_CODE_LENGTH'));
+const CODE = '1234567890'.slice(0, VERIFICATION_CODE_LENGTH);
+const WRONG_CODE = '0000000000'.slice(0, VERIFICATION_CODE_LENGTH);
 
 const tempUsers = () => getCtx().dataSource.getRepository(TempUserModel);
 const findTempUser = (id: number) => tempUsers().findOneByOrFail({ id });
@@ -129,10 +131,11 @@ describe('GET /auth/temporal-token', () => {
  * [비즈니스 정책]
  * - 임시 사용자(토큰 id)가 없으면 404
  * - 하루 요청 한도(DAILY_VERIFY_REQUEST_LIMITS): 마지막 요청(requestedAt)이 오늘이고 requestAttempts 가 한도 이상이면 400.
- *   마지막 요청 날짜가 지났으면 횟수를 0으로 초기화하고 다시 받는다
+ *   마지막 요청 날짜가 지났으면 횟수를 0으로 초기화하고 다시 받는다. 날짜는 서버 시간대와 관계없이 한국 시간으로 비교한다
  * - 요청 성공 시 TempUser 에 코드·이름·휴대폰·만료 시각(VERIFY_EXPIRES_MINUTES 분 뒤)을 저장하고 인증 상태·시도 횟수를 초기화, 요청 횟수 +1
  * - isTest 기본값 internalTest: 문자를 보내지 않고 코드를 응답 본문으로 돌려준다 / production: 사용자에게 1건 발송 /
  *   betaTest: 관리자(BETA_TEST_TO_NUMBER)와 사용자에게 2건 발송
+ * - 운영(NODE_ENV=production)에서는 internalTest(생략 포함)도 production 과 같이 문자를 보내고 코드를 응답에 싣지 않는다
  * - 발송이 실패하면 502, 트랜잭션이 롤백돼 TempUser 는 변경되지 않는다
  *
  * [근거] src/auth/controller/auth.controller.ts, src/auth/service/auth.service.ts(requestVerificationCode),
@@ -149,10 +152,9 @@ describe('POST /auth/verification/request', () => {
 
   // 검증: isTest 를 생략하면 internalTest 라서 문자 없이 코드가 응답 본문에 실린다
   // 준비: 시각 고정, 새 임시 사용자
-  // 기대: 201, 본문 = VERIFY_CODE_LENGTH 자리 숫자 문자열이고 TempUser.verificationCode 와 같다.
+  // 기대: 201, 본문 = VERIFICATION_CODE_LENGTH 자리 숫자 문자열이고 TempUser.verificationCode 와 같다.
   //   name·mobilePhone 저장, isVerified false, verificationAttempts 0, requestAttempts 1, requestedAt = 지금,
   //   codeExpiresAt = 지금 + VERIFY_EXPIRES_MINUTES 분, 문자 발송 0건
-  // [확인 필요] 기본값이 internalTest 라서 isTest 를 보내지 않으면 운영에서도 인증번호가 응답에 실린다(문자 인증이 무력화됨)
   it('isTest 생략(기본 internalTest) → 201, 코드가 본문에 실리고 문자는 보내지 않는다', async () => {
     freezeTime(NOW);
     const temp = await createTempUser(getCtx().dataSource);
@@ -160,9 +162,7 @@ describe('POST /auth/verification/request', () => {
     const res = await request(temp, validBody);
 
     expect(res.status).toBe(201);
-    expect(res.text).toMatch(
-      new RegExp(`^\\d{${envNumber('VERIFY_CODE_LENGTH')}}$`),
-    );
+    expect(res.text).toMatch(new RegExp(`^\\d{${VERIFICATION_CODE_LENGTH}}$`));
     const saved = await findTempUser(temp.id);
     expect(saved).toMatchObject({
       verificationCode: res.text,
@@ -181,6 +181,32 @@ describe('POST /auth/verification/request', () => {
     );
     expect(getCtx().sms.sent).toHaveLength(0);
   });
+
+  // 검증: 운영에서는 isTest 를 생략하거나 internalTest 로 보내도 코드가 응답에 실리지 않고 문자로 나간다
+  // 준비: 새 임시 사용자, NODE_ENV=production
+  // 기대: 201, 본문 { success: true, timestamp }(코드 없음), 발송 1건(to = mobilePhone, 변수 '#{인증번호}' = 저장된 코드)
+  it.each([
+    ['생략', {}],
+    ['internalTest', { isTest: TestEnvironment.InternalTest }],
+  ])(
+    '운영 환경, isTest %s → 201, 코드 없이 문자 1건 발송',
+    async (_label, isTest) => {
+      const temp = await createTempUser(getCtx().dataSource);
+
+      const res = await asProduction(() =>
+        request(temp, { ...validBody, ...isTest }),
+      );
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      const { verificationCode } = await findTempUser(temp.id);
+      expect(res.text).not.toContain(verificationCode);
+      const { sent } = getCtx().sms;
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ to: MOBILE_PHONE });
+      expect(verificationVariable(sent[0])).toBe(verificationCode);
+    },
+  );
 
   // 검증: production 이면 사용자 휴대폰으로 인증번호 문자를 1건 보낸다
   // 준비: 새 임시 사용자, isTest production
@@ -291,8 +317,6 @@ describe('POST /auth/verification/request', () => {
   // 검증: 마지막 요청 날짜가 지났으면 요청 횟수를 초기화하고 다시 받는다
   // 준비: 위와 같은 상태에서 requestedAt 만 하루 전
   // 기대: 201, requestAttempts 1, requestedAt = 지금, 코드 갱신
-  // [확인 필요] 날짜 경계를 프로세스 시간대(테스트는 UTC) 자정 기준으로 계산한다(DateUtils.getStartOfDay).
-  //   서버가 UTC 면 한국 시각 09:00 에 하루 한도가 초기화된다
   it('마지막 요청이 어제 → 201, 요청 횟수 초기화 후 1', async () => {
     freezeTime(NOW);
     const limit = envNumber('DAILY_VERIFY_REQUEST_LIMITS');
@@ -309,6 +333,33 @@ describe('POST /auth/verification/request', () => {
     expect(saved.requestedAt).toEqual(new Date(NOW));
     expect(saved.verificationCode).toBe(res.text);
   });
+
+  // 검증: 하루의 경계는 서버 시간대(테스트는 UTC)가 아니라 한국 시간 자정이다
+  // 준비: 한도까지 요청한 임시 사용자. 마지막 요청과 지금이
+  //   (1) UTC 로는 같은 날, 한국 시간으로는 23:59 와 다음 날 00:01
+  //   (2) UTC 로는 다른 날, 한국 시간으로는 같은 날 08:59 와 09:01
+  // 기대: (1) 201 이고 요청 횟수 1, (2) 400 DAILY_LIMIT_EXCEEDED 이고 요청 횟수 그대로
+  it.each([
+    ['한국 자정을 넘김', '2025-06-14T14:59:00Z', '2025-06-14T15:01:00Z', 201],
+    ['한국 09시를 넘김', '2025-06-14T23:59:00Z', '2025-06-15T00:01:00Z', 400],
+  ])(
+    '한도 도달 뒤 %s (%s → %s) → %i',
+    async (_label, requestedAt, now, status) => {
+      freezeTime(now);
+      const limit = envNumber('DAILY_VERIFY_REQUEST_LIMITS');
+      const temp = await createRequestedTempUser({
+        requestAttempts: limit,
+        requestedAt: new Date(requestedAt),
+      });
+
+      const res = await request(temp, validBody);
+
+      expect(res.status).toBe(status);
+      expect((await findTempUser(temp.id)).requestAttempts).toBe(
+        status === 201 ? 1 : limit,
+      );
+    },
+  );
 
   // 검증: 토큰은 유효하지만 임시 사용자가 이미 삭제됐으면 404
   // 준비: 임시 사용자를 만들어 토큰을 받고 행 삭제
@@ -350,9 +401,9 @@ describe('POST /auth/verification/request', () => {
  * POST /auth/verification/verify  body { code }
  *
  * [접근 정책] TemporalTokenGuard (위 접근 정책 표)
- * [입력 검증] code 는 정확히 6자(DTO 에 6 고정)
+ * [입력 검증] code 는 정확히 VERIFICATION_CODE_LENGTH 자(발급하는 코드와 같은 상수)
  * [비즈니스 정책] 검사 순서: 이미 인증됨 → 시도 횟수 한도(VERIFY_LIMITS) → 만료(codeExpiresAt) → 코드 일치.
- *   불일치면 verificationAttempts 를 1 올려 바로 저장하고(verify 는 TransactionInterceptor 없음) 400, 일치하면 isVerified 를 true 로 저장
+ *   불일치면 verificationAttempts 를 1 올려 바로 저장하고(트랜잭션 없이 실행되어 400 이어도 남는다) 400, 일치하면 isVerified 를 true 로 저장
  *
  * [근거] src/auth/service/auth.service.ts(verifyCode·validateVerificationAttempts), src/auth/dto/verify-code.dto.ts,
  *   src/auth/temp-user-domain/service/temp-user-domain.service.ts
@@ -454,14 +505,13 @@ describe('POST /auth/verification/verify', () => {
     expect(res.body.message).toBe(VerifyException.ALREADY_VERIFIED);
   });
 
-  // 검증: code 가 6자가 아니면 파이프에서 막힌다
-  // 준비: 코드 요청을 마친 임시 사용자, 5자리 코드
+  // 검증: code 자리 수가 맞지 않으면 파이프에서 막힌다
+  // 준비: 코드 요청을 마친 임시 사용자, 한 자리 짧은 코드
   // 기대: 400, 시도 횟수 0 그대로
-  // [확인 필요] DTO 가 6자리를 고정하는데 실제 자리 수는 VERIFY_CODE_LENGTH(env)라, env 를 바꾸면 인증이 영구히 막힌다
-  it('입력 검증: code 5자리 → 400', async () => {
+  it('입력 검증: code 한 자리 짧음 → 400', async () => {
     const temp = await createRequestedTempUser();
 
-    const res = await verify(temp, { code: CODE.slice(0, 5) });
+    const res = await verify(temp, { code: CODE.slice(0, -1) });
 
     expect(res.status).toBe(400);
     expect((await findTempUser(temp.id)).verificationAttempts).toBe(0);
@@ -472,7 +522,7 @@ describe('POST /auth/verification/verify', () => {
  * POST /auth/sign-in  body { privacyPolicyAgreed }
  *
  * [접근 정책] TemporalTokenGuard (위 접근 정책 표)
- * [입력 검증] privacyPolicyAgreed 는 boolean 필수
+ * [입력 검증] privacyPolicyAgreed 는 boolean 필수('true'·'false' 같은 문자열은 거부)
  * [비즈니스 정책]
  * - 휴대폰 인증을 마친(isVerified) 임시 사용자만 가입 가능, 개인정보 동의 true 필요
  * - 가입하면 TempUser 값으로 User 를 만들고(role none) TempUser 행을 지우며, access·refresh 쿠키를 발급하고 임시 쿠키를 지운다
@@ -581,21 +631,21 @@ describe('POST /auth/sign-in', () => {
     expect(await tempUsers().countBy({ id: temp.id })).toBe(1);
   });
 
-  // 검증: 문자열 "false" 도 동의로 처리돼 가입된다
-  // 준비: 인증 완료 임시 사용자, body { privacyPolicyAgreed: 'false' }(문자열)
-  // 기대: 201, User 의 privacyPolicyAgreed true
-  // [확인 필요] 전역 ValidationPipe 의 enableImplicitConversion 이 Boolean('false') = true 로 바꿔 동의하지 않은 요청이 동의로 저장된다
-  it('문자열 "false" → 201 가입됨(true 로 변환)', async () => {
-    const temp = await createRequestedTempUser({ isVerified: true });
+  // 검증: boolean 이 아닌 값은 동의로 바뀌지 않고 거부된다 (전역 파이프의 암묵 변환은 비어 있지 않은 문자열을 모두 true 로 바꾼다)
+  // 준비: 인증 완료 임시 사용자, privacyPolicyAgreed 가 문자열이나 숫자
+  // 기대: 400, User 0건, TempUser 유지
+  it.each(['false', 'true', 1])(
+    '입력 검증: privacyPolicyAgreed %j → 400',
+    async (privacyPolicyAgreed) => {
+      const temp = await createRequestedTempUser({ isVerified: true });
 
-    const res = await signIn(temp, { privacyPolicyAgreed: 'false' });
+      const res = await signIn(temp, { privacyPolicyAgreed });
 
-    expect(res.status).toBe(201);
-    const created = await users().findOneByOrFail({
-      providerId: temp.providerId,
-    });
-    expect(created.privacyPolicyAgreed).toBe(true);
-  });
+      expect(res.status).toBe(400);
+      expect(await users().count()).toBe(0);
+      expect(await tempUsers().countBy({ id: temp.id })).toBe(1);
+    },
+  );
 
   // 검증: 같은 소셜 계정으로 가입한 사용자가 이미 있으면 가입할 수 없다
   // 준비: 인증 완료 임시 사용자와 같은 provider·providerId 의 User

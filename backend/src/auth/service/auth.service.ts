@@ -3,6 +3,8 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { TempUserModel } from '../entity/temp-user.entity';
 import { Transactional } from '@nestjs-cls/transactional';
@@ -19,7 +21,7 @@ import {
   SignInException,
   VerifyException,
 } from '../const/exception/auth.exception';
-import { JwtTemporalPayload } from '../type/jwt';
+import { JwtRefreshPayload, JwtTemporalPayload } from '../type/jwt';
 import { TestEnvironment } from '../const/enum/test-environment.enum';
 import {
   BetaVerificationMessage,
@@ -37,6 +39,7 @@ import {
   ITEMP_USER_DOMAIN_SERVICE,
   ITempUserDomainService,
 } from '../temp-user-domain/service/interface/temp-user.service.interface';
+import { VERIFICATION_CODE_LENGTH } from '../../mobile-verification/const/verification.constraint';
 import { DateUtils } from '../../common/utils/date-utils.util';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { TIME_ZONE } from '../../common/const/time-zone.const';
@@ -78,11 +81,25 @@ export class AuthService {
       : this.handleNewUser(oauthDto);
   }
 
+  async rotateToken(token: JwtRefreshPayload) {
+    try {
+      await this.userDomainService.findUserById(token.id);
+    } catch (error) {
+      // 탈퇴한 사용자는 401 로 응답해야 앱이 세션을 비우고 로그아웃한다
+      if (error instanceof NotFoundException) {
+        throw new UnauthorizedException(AuthException.USER_NOT_FOUND);
+      }
+      throw error;
+    }
+
+    return this.tokenService.rotateToken(token);
+  }
+
   async logoutUser(userId: number, deviceId?: string) {
     const user = await this.userDomainService.findUserById(userId);
 
     if (deviceId) {
-      this.deviceDomainService.deleteDeviceToken(user, deviceId);
+      await this.deviceDomainService.deleteDeviceToken(user, deviceId);
     }
   }
 
@@ -146,13 +163,9 @@ export class AuthService {
       }
     }
 
-    const digit = this.configService.getOrThrow<number>(
-      ENV_VARIABLE_KEY.VERIFY_CODE_LENGTH,
-    );
-
-    const code = Math.floor(Math.random() * 10 ** digit)
+    const code = Math.floor(Math.random() * 10 ** VERIFICATION_CODE_LENGTH)
       .toString()
-      .padStart(digit, '0');
+      .padStart(VERIFICATION_CODE_LENGTH, '0');
 
     const updateTempUserDto: UpdateTempUserDto = {
       verificationCode: code,
@@ -175,7 +188,12 @@ export class AuthService {
         ? BetaVerificationMessage(code, dto.name, dto.mobilePhone)
         : SignInVerificationMessage(code);
 
-    if (dto.isTest === TestEnvironment.Production) {
+    // 운영에서는 internalTest(생략 포함)여도 인증번호를 응답에 싣지 않고 문자로 보낸다
+    if (
+      dto.isTest === TestEnvironment.Production ||
+      (dto.isTest === TestEnvironment.InternalTest &&
+        process.env.NODE_ENV === 'production')
+    ) {
       return this.messagesService.sendMessage(dto.mobilePhone, message);
     } else if (dto.isTest === TestEnvironment.BetaTest) {
       return Promise.all([
