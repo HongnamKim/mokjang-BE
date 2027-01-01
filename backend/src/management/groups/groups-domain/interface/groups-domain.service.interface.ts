@@ -30,6 +30,8 @@ export const IGROUPS_DOMAIN_SERVICE = Symbol('IGROUPS_DOMAIN_SERVICE');
 export interface IGroupsDomainService {
   findGroups(church: ChurchModel, dto: GetGroupDto): Promise<GroupModel[]>;
 
+  findAllGroups(church: ChurchModel): Promise<GroupModel[]>;
+
   findGroupById(
     church: ChurchModel,
     groupId: number,

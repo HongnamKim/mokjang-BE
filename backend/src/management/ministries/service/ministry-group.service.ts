@@ -101,6 +101,13 @@ export class MinistryGroupService {
     return new MinistryGroupPaginationResultDto(result);
   }
 
+  async getAllMinistryGroups(church: ChurchModel) {
+    const data =
+      await this.ministryGroupsDomainService.findAllMinistryGroups(church);
+
+    return new MinistryGroupPaginationResultDto(data);
+  }
+
   async getMinistryGroupById(
     church: ChurchModel,
     ministryGroupId: number,

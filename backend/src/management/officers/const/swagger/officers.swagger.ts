@@ -8,6 +8,15 @@ export const ApiGetOfficers = () =>
     }),
   );
 
+export const ApiGetAllOfficers = () =>
+  applyDecorators(
+    ApiParam({ name: 'churchId' }),
+    ApiOperation({
+      summary: '교회 내의 직분 전체 조회',
+      description: '<h2>교회 내의 모든 직분을 한 번에 조회합니다.</h2>',
+    }),
+  );
+
 export const ApiPostOfficer = () =>
   applyDecorators(
     ApiOperation({

@@ -128,6 +128,20 @@ export class GroupsDomainService implements IGroupsDomainService {
     return new GroupDomainPaginationResultDto(data, totalCount);*/
   }
 
+  async findAllGroups(church: ChurchModel): Promise<GroupModel[]> {
+    const groupsRepository = this.getGroupsRepository();
+
+    return groupsRepository.find({
+      where: {
+        churchId: church.id,
+      },
+      order: {
+        order: 'asc',
+        createdAt: 'asc',
+      },
+    });
+  }
+
   async findGroupModelById(
     church: ChurchModel,
     groupId: number,
