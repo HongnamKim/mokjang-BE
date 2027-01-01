@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { UserModel } from '../../user/entity/user.entity';
 import { VerificationType } from '../const/verification-type.enum';
 
@@ -18,7 +19,7 @@ export class MobileVerificationModel extends BaseModel {
   @Column()
   verificationType: VerificationType;
 
-  @Column({ nullable: true })
+  @Column({ nullable: true, transformer: encryptedTransformer })
   mobilePhone: string;
 
   @Column()

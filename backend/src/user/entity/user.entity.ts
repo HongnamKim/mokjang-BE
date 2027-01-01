@@ -1,5 +1,6 @@
 import { Column, Entity, Index, OneToMany, OneToOne } from 'typeorm';
 import { BaseModel } from '../../common/entity/base.entity';
+import { encryptedTransformer } from '../../common/utils/encryption.util';
 import { ChurchModel } from '../../churches/entity/church.entity';
 import { UserRole } from '../const/user-role.enum';
 import { SystemRole } from '../const/system-role.enum';
@@ -27,8 +28,17 @@ export class UserModel extends BaseModel {
   @Column()
   name: string;
 
-  @Column()
+  @Column({ transformer: encryptedTransformer })
   mobilePhone: string;
+
+  @Index()
+  @Exclude()
+  @Column({
+    length: 64,
+    select: false,
+    comment: '휴대폰 번호 검색용 해시',
+  })
+  mobilePhoneHash?: string;
 
   @Column({ default: false })
   mobilePhoneVerified: boolean;

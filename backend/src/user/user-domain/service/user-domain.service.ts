@@ -27,6 +27,7 @@ import {
   MemberSummarizedSelectQB,
 } from '../../../members/const/member-find-options.const';
 import { UpdateUserInfoDto } from '../../dto/request/update-user-info.dto';
+import { hashPhone } from '../../../common/utils/encryption.util';
 
 @Injectable()
 export class UserDomainService implements IUserDomainService {
@@ -170,6 +171,7 @@ export class UserDomainService implements IUserDomainService {
 
     return userRepository.save({
       ...dto,
+      mobilePhoneHash: hashPhone(dto.mobilePhone),
     });
   }
 
@@ -238,7 +240,10 @@ export class UserDomainService implements IUserDomainService {
 
     const result = await repository.update(
       { id: user.id },
-      { mobilePhone: newMobilePhone },
+      {
+        mobilePhone: newMobilePhone,
+        mobilePhoneHash: hashPhone(newMobilePhone),
+      },
     );
 
     if (result.affected === 0) {
