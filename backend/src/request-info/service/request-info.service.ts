@@ -167,6 +167,10 @@ export class RequestInfoService {
         qr,
       );
 
+    if (!existMember) {
+      await this.membersDomainService.validateMemberLimit(church, 1, qr);
+    }
+
     const member =
       existMember ||
       (await this.membersDomainService.createMember(
@@ -227,6 +231,7 @@ export class RequestInfoService {
     const church = await this.churchesDomainService.findChurchModelById(
       churchId,
       qr,
+      { subscription: true },
     );
 
     const existingRequest =

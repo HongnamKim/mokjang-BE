@@ -44,6 +44,18 @@ import {
   IGroupsDomainService,
 } from '../../management/groups/groups-domain/interface/groups-domain.service.interface';
 import {
+  IOFFICERS_DOMAIN_SERVICE,
+  IOfficersDomainService,
+} from '../../management/officers/officer-domain/interface/officers-domain.service.interface';
+import {
+  IMINISTRIES_DOMAIN_SERVICE,
+  IMinistriesDomainService,
+} from '../../management/ministries/ministries-domain/interface/ministries-domain.service.interface';
+import {
+  IMINISTRY_GROUPS_DOMAIN_SERVICE,
+  IMinistryGroupsDomainService,
+} from '../../management/ministries/ministries-domain/interface/ministry-groups-domain.service.interface';
+import {
   IMINISTRY_GROUP_HISTORY_DOMAIN_SERVICE,
   IMinistryGroupHistoryDomainService,
 } from '../../member-history/ministry-history/ministry-history-domain/interface/ministry-group-history-domain.service.interface';
@@ -106,6 +118,12 @@ export class MembersService {
     private readonly memberFilterService: IMemberFilterService,
     @Inject(IGROUPS_DOMAIN_SERVICE)
     private readonly groupsDomainService: IGroupsDomainService,
+    @Inject(IOFFICERS_DOMAIN_SERVICE)
+    private readonly officersDomainService: IOfficersDomainService,
+    @Inject(IMINISTRIES_DOMAIN_SERVICE)
+    private readonly ministriesDomainService: IMinistriesDomainService,
+    @Inject(IMINISTRY_GROUPS_DOMAIN_SERVICE)
+    private readonly ministryGroupsDomainService: IMinistryGroupsDomainService,
   ) {}
 
   async getMemberById(
@@ -177,17 +195,10 @@ export class MembersService {
         vehicleNumber: member.차량번호 ? [member.차량번호] : undefined,
       }));
 
-    const currentMemberCount =
-      await this.membersDomainService.countAllMembers(church);
-
-    if (
-      currentMemberCount + createBulkMemberDto.length >
-      church.subscription.maxMembers
-    ) {
-      throw new ConflictException(
-        `최대 등록 가능 교인 수(${church.subscription.maxMembers}명)를 초과했습니다. 현재 등록된 교인: ${church.memberCount}명, 등록 시도 교인: ${createBulkMemberDto.length}명`,
-      );
-    }
+    await this.membersDomainService.validateMemberLimit(
+      church,
+      createBulkMemberDto.length,
+    );
 
     await this.membersDomainService.createBulkMembers(
       church,
@@ -206,6 +217,8 @@ export class MembersService {
     dto: CreateMemberDto,
     qr: QueryRunner,
   ) {
+    await this.membersDomainService.validateMemberLimit(church, 1, qr);
+
     // 교회의 교인 수 증가
     await this.churchesDomainService.incrementMemberCount(church, qr);
     church.memberCount++;
@@ -296,6 +309,9 @@ export class MembersService {
       throw new ConflictException(MemberException.CANNOT_DELETE_LINKED_MEMBER);
     }
 
+    // 소속된 그룹, 직분, 사역에서 제외
+    await this.excludeFromManagement(church, targetMember, qr);
+
     // 교인 삭제
     await this.membersDomainService.deleteMember(church, targetMember, qr);
 
@@ -318,6 +334,56 @@ export class MembersService {
       targetMember.name,
       true,
     );
+  }
+
+  // 삭제되는 교인이 속한 그룹, 직분, 사역, 사역그룹의 교인 수 감소 + 리더 지정 해제
+  private async excludeFromManagement(
+    church: ChurchModel,
+    targetMember: MemberModel,
+    qr: QueryRunner,
+  ) {
+    const member = await this.membersDomainService.findMemberModelById(
+      church,
+      targetMember.id,
+      qr,
+      { group: true, officer: true, ministries: true, ministryGroups: true },
+    );
+
+    if (member.group) {
+      await this.groupsDomainService.decrementMembersCount(member.group, 1, qr);
+
+      if (member.group.leaderMemberId === member.id) {
+        await this.groupsDomainService.removeGroupLeader([member.group], qr);
+      }
+    }
+
+    if (member.officer) {
+      await this.officersDomainService.decrementMembersCount(
+        member.officer,
+        1,
+        qr,
+      );
+    }
+
+    for (const ministry of member.ministries) {
+      await this.ministriesDomainService.decrementMembersCount(ministry, qr);
+    }
+
+    for (const ministryGroup of member.ministryGroups) {
+      await this.ministryGroupsDomainService.updateMembersCount(
+        ministryGroup,
+        -1,
+        qr,
+      );
+
+      if (ministryGroup.leaderMemberId === member.id) {
+        await this.ministryGroupsDomainService.updateMinistryGroupLeader(
+          ministryGroup,
+          null,
+          qr,
+        );
+      }
+    }
   }
 
   async getSimpleMemberList(

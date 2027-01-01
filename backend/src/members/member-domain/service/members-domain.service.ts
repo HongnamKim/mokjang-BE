@@ -1,5 +1,6 @@
 import { IMembersDomainService } from '../interface/members-domain.service.interface';
 import {
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -267,6 +268,22 @@ export class MembersDomainService implements IMembersDomainService {
         churchId: church.id,
       },
     });
+  }
+
+  // 교인 등록 시 구독의 최대 교인 수를 넘는지 검사 (church.subscription 필요)
+  async validateMemberLimit(
+    church: ChurchModel,
+    addCount: number,
+    qr?: QueryRunner,
+  ): Promise<void> {
+    const currentCount = await this.countAllMembers(church, qr);
+    const { maxMembers } = church.subscription;
+
+    if (currentCount + addCount > maxMembers) {
+      throw new ConflictException(
+        `최대 등록 가능 교인 수(${maxMembers}명)를 초과했습니다. 현재 등록된 교인: ${currentCount}명, 등록 시도 교인: ${addCount}명`,
+      );
+    }
   }
 
   async findMembersById(
