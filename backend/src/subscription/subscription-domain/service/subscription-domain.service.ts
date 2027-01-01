@@ -395,6 +395,7 @@ export class SubscriptionDomainService implements ISubscriptionDomainService {
       { id: In(expiredTrials.map((t) => t.id)) },
       {
         status: SubscriptionStatus.EXPIRED,
+        isCurrent: false,
       },
     );
 

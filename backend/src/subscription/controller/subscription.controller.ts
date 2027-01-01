@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   GoneException,
+  NotFoundException,
   Patch,
   Post,
   UseGuards,
@@ -130,6 +131,11 @@ export class SubscriptionController {
   @ApiOperation({ summary: '만료된 무료 체험 데이터 삭제' })
   @Delete('cleanup/manual/expired-trials')
   cleanupExpiredTrials() {
+    // 인증 없이 교회를 삭제하는 개발용 엔드포인트이므로 운영에서는 닫는다
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException();
+    }
+
     return this.subscriptionCronService.cleanupExpiredTrialsManual();
   }
 }

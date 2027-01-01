@@ -6,6 +6,7 @@
  */
 import { addYears } from 'date-fns';
 import { useTestApp } from '../../support/app';
+import { asProduction } from '../../support/as-production';
 import { describeAccessPolicy } from '../../support/access-policy';
 import { freezeTime } from '../../support/clock';
 import {
@@ -126,7 +127,7 @@ describeAccessPolicy('subscription 접근 정책', getCtx, [
     method: 'delete',
     path: '/subscribe/cleanup/manual/expired-trials',
     guards: [],
-    note: '[확인 필요] 인증 없이 교회를 하드 삭제할 수 있음',
+    note: '개발용. 인증 없이 호출되며 운영에서는 404',
   },
 ]);
 
@@ -357,11 +358,11 @@ describe('POST /subscribe/subscribe 입력 검증', () => {
 /**
  * DELETE /subscribe/cleanup/manual/expired-trials, SubscriptionCronService.cleanupExpiredTrialsAuto()
  *
- * [접근 정책] 가드 없음 — 인증 없이 호출된다
+ * [접근 정책] 가드 없음 — 인증 없이 호출되는 개발용 엔드포인트다. 운영(NODE_ENV=production)에서는 404 이고, 크론은 환경과 관계없이 돈다
  * [입력 검증] 없음
  * [비즈니스 정책]
  * - 대상은 isFreeTrial true, trialEndsAt 이 지금보다 과거, status active 인 구독 (교회 연결 여부와 무관하게 조회)
- * - 대상의 사용자(userId)는 role none 으로, 연결된 교회는 행 자체를 삭제(hard delete), 구독은 status expired 로 바꾼다 (isCurrent 는 그대로)
+ * - 대상의 사용자(userId)는 role none 으로, 연결된 교회는 행 자체를 삭제(hard delete), 구독은 status expired·isCurrent false 로 바꾼다
  * - 응답은 { expiredCount, timestamp }
  * - 크론 메서드는 같은 처리를 새 트랜잭션으로 돌리고, 예외가 나면 롤백한 뒤 삼킨다
  *
@@ -398,10 +399,9 @@ describe('만료된 무료체험 정리', () => {
   }: Awaited<ReturnType<typeof seedTargetAndNonTargets>>) {
     expect(await findChurch(target.church.id)).toBeNull();
     expect((await findUser(target.owner.id)).role).toBe(UserRole.NONE);
-    // [확인 필요] 만료 처리 후에도 isCurrent 가 true 로 남는다(subscription.entity 주석은 expired 면 isCurrent 가 항상 false 라고 한다)
     expect(await findSubscription(target.subscription.id)).toMatchObject({
       status: SubscriptionStatus.EXPIRED,
-      isCurrent: true,
+      isCurrent: false,
     });
 
     for (const nonTarget of nonTargets) {
@@ -436,13 +436,31 @@ describe('만료된 무료체험 정리', () => {
     );
   });
 
-  // 검증: 인증 없이 대상 교회가 삭제되고 사용자·구독이 정리된다
+  // 검증: 운영에서는 없는 주소로 응답하고 아무것도 정리하지 않는다
+  // 준비: 시각 고정, 정리 대상(trialEndsAt 하루 전) 1건, NODE_ENV=production
+  // 기대: 404, 교회 그대로·소유자 role owner·구독 active
+  it('운영 환경 → 404, 대상이 있어도 그대로', async () => {
+    freezeTime(NOW);
+    const { target } = await seedTargetAndNonTargets();
+
+    const res = await asProduction(() =>
+      http(getCtx()).delete('/subscribe/cleanup/manual/expired-trials'),
+    );
+
+    expect(res.status).toBe(404);
+    expect(await findChurch(target.church.id)).not.toBeNull();
+    expect((await findUser(target.owner.id)).role).toBe(UserRole.OWNER);
+    expect((await findSubscription(target.subscription.id)).status).toBe(
+      SubscriptionStatus.ACTIVE,
+    );
+  });
+
+  // 검증: 대상 교회가 삭제되고 사용자·구독이 정리된다
   // 준비: 시각 고정, 대상(trialEndsAt 하루 전) 1건 + 필터 조건을 하나씩 어긴 비대상 3건
   //   (trialEndsAt 하루 뒤 / isFreeTrial false / status expired)
-  // 기대: 200 expiredCount 1, 대상 교회 행 없음·소유자 role none·구독 expired(isCurrent true),
+  // 기대: 200 expiredCount 1, 대상 교회 행 없음·소유자 role none·구독 expired(isCurrent false),
   //   비대상 3건은 교회·소유자 role owner·구독 status 그대로
-  // [확인 필요] 인증 없이 교회를 하드 삭제할 수 있다
-  // [확인 필요] trialEndsAt 을 쓰는 코드(값을 채우는 곳)가 없어 실제 운영에서는 대상이 생기지 않는다
+  // (trialEndsAt 에 값을 채우는 코드가 없어 실제 운영에서는 대상이 생기지 않는다)
   it('대상 1건·비대상 3건 → expiredCount 1, 대상만 정리', async () => {
     freezeTime(NOW);
     const seeded = await seedTargetAndNonTargets();
