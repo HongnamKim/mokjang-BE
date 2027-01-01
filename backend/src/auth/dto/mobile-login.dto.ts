@@ -13,7 +13,7 @@ export class MobileLoginDto {
 
   @ApiProperty({
     description:
-      '소셜 로그인 SDK 에서 받은 토큰 (google: ID 토큰, kakao / naver: access 토큰)',
+      '소셜 로그인 SDK 에서 받은 토큰 (google / apple: ID 토큰, kakao / naver: access 토큰)',
     required: true,
   })
   @IsString()

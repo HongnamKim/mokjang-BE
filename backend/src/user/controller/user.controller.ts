@@ -27,6 +27,7 @@ import { UserModel } from '../entity/user.entity';
 import { UseTransaction } from '../../common/decorator/use-transaction.decorator';
 import { QueryRunner } from '../../common/decorator/query-runner.decorator';
 import { QueryRunner as QR } from 'typeorm';
+import { DeleteUserDto } from '../dto/request/delete-user.dto';
 import { UpdateUserInfoDto } from '../dto/request/update-user-info.dto';
 import { UpdateUserMobilePhoneDto } from '../dto/request/update-user-mobile-phone.dto';
 import { VerifyUserMobilePhoneDto } from '../dto/request/verify-user-mobile-phone.dto';
@@ -54,8 +55,12 @@ export class UserController {
   @Delete()
   @UseGuards(AccessTokenGuard, UserGuard)
   @UseTransaction()
-  deleteUser(@User() user: UserModel, @QueryRunner() qr: QR) {
-    return this.userService.deleteUser(user, qr);
+  deleteUser(
+    @User() user: UserModel,
+    @Body() dto: DeleteUserDto,
+    @QueryRunner() qr: QR,
+  ) {
+    return this.userService.deleteUser(user, dto, qr);
   }
 
   @ApiOperation({ summary: '번호 수정을 위한 인증 요청' })

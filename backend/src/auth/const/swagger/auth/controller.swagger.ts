@@ -28,8 +28,7 @@ export const ApiMobileLoginAuth = () =>
       summary: '모바일 유저 생성/로그인',
       description:
         '<p><h2>앱의 소셜 로그인 SDK 에서 받은 토큰으로 유저를 생성 또는 로그인합니다.</h2></p>' +
-        '<p>google: ID 토큰, kakao / naver: access 토큰</p>' +
-        '<p>apple 은 아직 지원하지 않습니다.</p>' +
+        '<p>google / apple: ID 토큰, kakao / naver: access 토큰</p>' +
         '<p>기존 생성한 유저로 로그인할 경우 AccessToken, RefreshToken 반환</p>' +
         '<p>존재하지 않는 유저일 경우 TemporalToken 반환</p>' +
         '<p>TemporalToken 으로 이후 회원가입 절차 진행 가능</p>',
