@@ -87,6 +87,7 @@ import { MobileVerificationModule } from './mobile-verification/mobile-verificat
 import { CacheModule } from '@nestjs/cache-manager';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DeviceModel } from './notification/entity/device.entity';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -273,6 +274,7 @@ import { DeviceModel } from './notification/entity/device.entity';
     WorshipModule,
     CalendarModule,
     HomeModule,
+    AdminModule,
 
     ChurchesDomainModule,
     MembersDomainModule,
