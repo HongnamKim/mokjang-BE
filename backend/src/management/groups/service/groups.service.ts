@@ -89,6 +89,12 @@ export class GroupsService {
     return new GroupPaginationResponseDto(data);
   }
 
+  async getAllGroups(church: ChurchModel) {
+    const data = await this.groupsDomainService.findAllGroups(church);
+
+    return new GroupPaginationResponseDto(data);
+  }
+
   async getGroupById(church: ChurchModel, groupId: number, qr?: QueryRunner) {
     return this.groupsDomainService.findGroupById(church, groupId, qr);
   }

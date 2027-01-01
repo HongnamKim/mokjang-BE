@@ -30,6 +30,8 @@ export interface IMinistryGroupsDomainService {
     qr?: QueryRunner,
   ): Promise<MinistryGroupModel[]>;
 
+  findAllMinistryGroups(church: ChurchModel): Promise<MinistryGroupModel[]>;
+
   findMinistryGroupModelById(
     church: ChurchModel,
     ministryGroupId: number,

@@ -131,6 +131,22 @@ export class MinistryGroupsDomainService
     return new MinistryGroupDomainPaginationResponseDto(data, totalCount);*/
   }
 
+  async findAllMinistryGroups(
+    church: ChurchModel,
+  ): Promise<MinistryGroupModel[]> {
+    const ministryGroupsRepository = this.getMinistryGroupsRepository();
+
+    return ministryGroupsRepository.find({
+      where: {
+        churchId: church.id,
+      },
+      order: {
+        order: 'asc',
+        createdAt: 'asc',
+      },
+    });
+  }
+
   async findMinistryGroupModelById(
     church: ChurchModel,
     ministryGroupId: number,
