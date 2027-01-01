@@ -154,6 +154,8 @@ import { DeviceModel } from './notification/entity/device.entity';
         KAKAO_CLIENT_ID: Joi.string().required(),
         KAKAO_CLIENT_SECRET: Joi.string().required(),
         KAKAO_CALLBACK_URL: Joi.string().required(),
+        // 애플 로그인
+        APPLE_CLIENT_ID: Joi.string().required(),
       }),
     }),
     TypeOrmModule.forRootAsync({
