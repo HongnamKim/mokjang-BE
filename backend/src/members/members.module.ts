@@ -9,6 +9,8 @@ import { ManagerDomainModule } from '../manager/manager-domain/manager-domain.mo
 import { GroupsDomainModule } from '../management/groups/groups-domain/groups-domain.module';
 import { IMEMBER_FILTER_SERVICE } from './service/interface/member-filter.service.interface';
 import { MemberFilterService } from './service/member-filter.service';
+import { OfficersDomainModule } from '../management/officers/officer-domain/officers-domain.module';
+import { MinistriesDomainModule } from '../management/ministries/ministries-domain/ministries-domain.module';
 import { WorshipDomainModule } from '../worship/worship-domain/worship-domain.module';
 import { MinistryHistoryDomainModule } from '../member-history/ministry-history/ministry-history-domain/ministry-history-domain.module';
 import { ChurchUserDomainModule } from '../church-user/church-user-domain/church-user-domain.module';
@@ -26,6 +28,8 @@ import { SearchMembersService } from './service/search-members.service';
     MembersDomainModule,
     FamilyRelationDomainModule,
     GroupsDomainModule,
+    OfficersDomainModule,
+    MinistriesDomainModule,
     WorshipDomainModule,
     MinistryHistoryDomainModule,
   ],
