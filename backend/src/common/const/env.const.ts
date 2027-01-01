@@ -67,6 +67,9 @@ const KAKAO_CALLBACK_URL = 'KAKAO_CALLBACK_URL';
 
 //애플 로그인
 const APPLE_CLIENT_ID = 'APPLE_CLIENT_ID';
+const APPLE_TEAM_ID = 'APPLE_TEAM_ID';
+const APPLE_KEY_ID = 'APPLE_KEY_ID';
+const APPLE_PRIVATE_KEY = 'APPLE_PRIVATE_KEY';
 
 export const ENV_VARIABLE_KEY = {
   // 개발 환경
@@ -138,4 +141,7 @@ export const ENV_VARIABLE_KEY = {
 
   // 애플 로그인
   APPLE_CLIENT_ID,
+  APPLE_TEAM_ID,
+  APPLE_KEY_ID,
+  APPLE_PRIVATE_KEY,
 };
