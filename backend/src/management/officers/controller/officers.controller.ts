@@ -20,6 +20,7 @@ import { TransactionInterceptor } from '../../../common/interceptor/transaction.
 import { QueryRunner } from '../../../common/decorator/query-runner.decorator';
 import {
   ApiDeleteOfficer,
+  ApiGetAllOfficers,
   ApiGetOfficers,
   ApiPatchOfficerName,
   ApiPatchOfficerStructure,
@@ -52,6 +53,13 @@ export class OfficersController {
     @Query() dto: GetOfficersDto,
   ) {
     return this.officersService.getOfficers(church, dto);
+  }
+
+  @ApiGetAllOfficers()
+  @Get('all')
+  @OfficerReadGuard()
+  getAllOfficers(@RequestChurch() church: ChurchModel) {
+    return this.officersService.getAllOfficers(church);
   }
 
   @ApiPostOfficer()
