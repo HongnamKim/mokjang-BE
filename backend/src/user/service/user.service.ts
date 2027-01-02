@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
 import {
   IUSER_DOMAIN_SERVICE,
@@ -14,7 +14,11 @@ import {
   ICHURCH_USER_DOMAIN_SERVICE,
   IChurchUserDomainService,
 } from '../../church-user/church-user-domain/service/interface/church-user-domain.service.interface';
-import { UserRole } from '../const/user-role.enum';
+import { ChurchUserRole, UserRole } from '../const/user-role.enum';
+import { UserException } from '../const/exception/user.exception';
+import { AppleRevokeService } from './apple-revoke.service';
+import { SsoEnum } from '../../auth/const/enum/sso.enum';
+import { DeleteUserDto } from '../dto/request/delete-user.dto';
 import { UpdateUserInfoDto } from '../dto/request/update-user-info.dto';
 import { PatchUserResponseDto } from '../dto/response/patch-user-response.dto';
 import { UpdateUserMobilePhoneDto } from '../dto/request/update-user-mobile-phone.dto';
@@ -42,7 +46,11 @@ export class UserService {
     private readonly churchJoinRequestsDomainService: IChurchJoinRequestDomainService,
     @Inject(ICHURCH_USER_DOMAIN_SERVICE)
     private readonly churchUserDomainService: IChurchUserDomainService,
+
+    private readonly appleRevokeService: AppleRevokeService,
   ) {}
+
+  private readonly logger = new Logger(UserService.name);
 
   async getUserById(id: number) {
     return this.userDomainService.findUserWithChurchUserById(id);
@@ -190,11 +198,26 @@ export class UserService {
     };
   }
 
-  async deleteUser(user: UserModel, qr: QueryRunner) {
-    if (user.churchUser[0]) {
-      await this.churchUserDomainService.leaveChurch(user.churchUser[0], qr);
+  async deleteUser(user: UserModel, dto: DeleteUserDto, qr: QueryRunner) {
+    if (user.churchUser[0]?.role === ChurchUserRole.OWNER) {
+      throw new ConflictException(UserException.OWNER_CANNOT_WITHDRAW);
     }
 
+    if (user.provider === SsoEnum.apple) {
+      if (dto.appleAuthorizationCode) {
+        await this.appleRevokeService.revoke(
+          dto.appleAuthorizationCode,
+          user.providerId,
+        );
+      } else {
+        this.logger.warn(`애플 연결을 끊지 않고 탈퇴 (회원 번호 ${user.id})`);
+      }
+    }
+
+    await this.mobileVerificationDomainService.deleteMobileVerifications(
+      user,
+      qr,
+    );
     await this.userDomainService.deleteUser(user, qr);
 
     return {

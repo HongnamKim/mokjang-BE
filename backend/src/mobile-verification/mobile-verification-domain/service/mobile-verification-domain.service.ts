@@ -165,6 +165,10 @@ export class MobileVerificationDomainService
     return verifiedRequest;
   }
 
+  deleteMobileVerifications(user: UserModel, qr: QueryRunner) {
+    return this.getRepository(qr).delete({ userId: user.id });
+  }
+
   async cleanUp() {
     const repository = this.getRepository();
 

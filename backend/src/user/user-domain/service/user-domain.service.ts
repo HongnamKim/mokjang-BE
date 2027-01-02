@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserModel } from '../../entity/user.entity';
 import {
+  DeleteResult,
   FindOptionsRelations,
   In,
   QueryRunner,
@@ -324,10 +325,11 @@ export class UserDomainService implements IUserDomainService {
     return result;
   }
 
-  async deleteUser(user: UserModel, qr: QueryRunner): Promise<UpdateResult> {
+  // 교회 가입 정보, 기기, 가입 신청은 DB의 CASCADE로 함께 지워진다
+  async deleteUser(user: UserModel, qr: QueryRunner): Promise<DeleteResult> {
     const repository = this.getUserRepository(qr);
 
-    const result = await repository.softDelete({ id: user.id });
+    const result = await repository.delete({ id: user.id });
 
     if (result.affected === 0) {
       throw new InternalServerErrorException(UserException.DELETE_ERROR);

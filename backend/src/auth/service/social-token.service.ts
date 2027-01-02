@@ -1,11 +1,12 @@
 import {
   BadGatewayException,
-  BadRequestException,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { createPublicKey } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { ENV_VARIABLE_KEY } from '../../common/const/env.const';
 import { SsoEnum } from '../const/enum/sso.enum';
@@ -14,11 +15,16 @@ import { OauthDto } from '../dto/oauth.dto';
 
 const KAKAO_TOKEN_INFO_URL = 'https://kapi.kakao.com/v1/user/access_token_info';
 const NAVER_PROFILE_URL = 'https://openapi.naver.com/v1/nid/me';
+const APPLE_ISSUER = 'https://appleid.apple.com';
+const APPLE_KEYS_URL = `${APPLE_ISSUER}/auth/keys`;
 const REQUEST_TIMEOUT_MS = 5000;
 
 @Injectable()
 export class SocialTokenService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   private readonly logger = new Logger(SocialTokenService.name);
   private readonly googleClient = new OAuth2Client();
@@ -37,7 +43,7 @@ export class SocialTokenService {
       case SsoEnum.naver:
         return this.getNaverId(token);
       case SsoEnum.apple:
-        throw new BadRequestException(AuthException.UNSUPPORTED_SSO);
+        return this.getAppleId(token);
     }
   }
 
@@ -78,12 +84,43 @@ export class SocialTokenService {
     return profile.response?.id;
   }
 
-  private async request(url: string, accessToken: string): Promise<any> {
+  private async getAppleId(idToken: string) {
+    const { keys } = await this.request(APPLE_KEYS_URL);
+
+    try {
+      const decoded = this.jwtService.decode(idToken, { complete: true });
+      const jwk = keys.find(({ kid }) => kid === decoded?.header.kid);
+
+      if (!jwk) {
+        throw new Error('일치하는 공개키 없음');
+      }
+
+      const payload = await this.jwtService.verifyAsync(idToken, {
+        // publicKey로 넘기면 전역으로 설정된 서버 비밀키가 대신 쓰인다
+        secret: createPublicKey({ key: jwk, format: 'jwk' }).export({
+          type: 'spki',
+          format: 'pem',
+        }),
+        algorithms: ['RS256'],
+        issuer: APPLE_ISSUER,
+        audience: this.configService.getOrThrow<string>(
+          ENV_VARIABLE_KEY.APPLE_CLIENT_ID,
+        ),
+      });
+
+      return payload.sub;
+    } catch (error) {
+      this.logger.warn(`애플 토큰 검증 실패: ${error.message}`);
+      throw new UnauthorizedException(AuthException.TOKEN_INVALID);
+    }
+  }
+
+  private async request(url: string, accessToken?: string): Promise<any> {
     let response: Response;
 
     try {
       response = await fetch(url, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {

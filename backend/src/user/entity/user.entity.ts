@@ -5,18 +5,20 @@ import { ChurchModel } from '../../churches/entity/church.entity';
 import { UserRole } from '../const/user-role.enum';
 import { SystemRole } from '../const/system-role.enum';
 import { ChurchJoinModel } from '../../church-join/entity/church-join.entity';
-import { Exclude } from 'class-transformer';
+import { Exclude, Expose } from 'class-transformer';
 import { ChurchUserModel } from '../../church-user/entity/church-user.entity';
 import { SubscriptionModel } from '../../subscription/entity/subscription.entity';
 import { PaymentMethodModel } from '../../payment-method/entity/payment-method.entity';
 import { OrderModel } from '../../order/entity/order.entity';
 import { DeviceModel } from '../../notification/entity/device.entity';
 
+export const ME_GROUP = 'me';
+
 @Entity()
 export class UserModel extends BaseModel {
   @Index()
   @Column()
-  @Exclude()
+  @Expose({ groups: [ME_GROUP] }) // 내 정보 조회에서만 응답에 포함
   provider: string;
 
   @Column()

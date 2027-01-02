@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UserService } from './service/user.service';
+import { AppleRevokeService } from './service/apple-revoke.service';
 import { UserController } from './controller/user.controller';
 import { UserDomainModule } from './user-domain/user-domain.module';
 import { ChurchesDomainModule } from '../churches/churches-domain/churches-domain.module';
@@ -16,7 +17,7 @@ import { CommonModule } from '../common/common.module';
     MobileVerificationDomainModule,
   ],
   controllers: [UserController],
-  providers: [UserService],
+  providers: [UserService, AppleRevokeService],
   exports: [],
 })
 export class UserModule {}

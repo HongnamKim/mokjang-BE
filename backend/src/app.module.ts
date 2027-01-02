@@ -161,6 +161,11 @@ import { EncryptPersonalData1798848000000 } from './migrations/1798848000000-enc
         KAKAO_CLIENT_ID: Joi.string().required(),
         KAKAO_CLIENT_SECRET: Joi.string().required(),
         KAKAO_CALLBACK_URL: Joi.string().required(),
+        // 애플 로그인
+        APPLE_CLIENT_ID: Joi.string().required(),
+        APPLE_TEAM_ID: Joi.string().required(),
+        APPLE_KEY_ID: Joi.string().required(),
+        APPLE_PRIVATE_KEY: Joi.string().required(),
       }),
     }),
     TypeOrmModule.forRootAsync({
